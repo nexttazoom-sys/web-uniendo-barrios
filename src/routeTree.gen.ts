@@ -15,6 +15,7 @@ import { Route as ContactoRouteImport } from './routes/contacto'
 import { Route as HistoriaRouteImport } from './routes/historia'
 import { Route as VideosRouteImport } from './routes/videos'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as EventosIndexRouteImport } from './routes/eventos/index'
 import { Route as EventosSlugRouteImport } from './routes/eventos/$slug'
@@ -51,6 +52,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSplatRoute = AdminSplatRouteImport.update({
+  id: '/admin/$',
+  path: '/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/$': typeof AdminSplatRoute
   '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/$': typeof AdminSplatRoute
   '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/$': typeof AdminSplatRoute
   '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/$'
     | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/$'
     | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/$'
     | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   ContactoRoute: typeof ContactoRoute
   HistoriaRoute: typeof HistoriaRoute
   VideosRoute: typeof VideosRoute
+  AdminSplatRoute: typeof AdminSplatRoute
   AdminLoginRoute: typeof AdminLoginRoute
   EventosSlugRoute: typeof EventosSlugRoute
   NoticiasSlugRoute: typeof NoticiasSlugRoute
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/$': {
+      id: '/admin/$'
+      path: '/admin/$'
+      fullPath: '/admin/$'
+      preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/admin/login'
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactoRoute: ContactoRoute,
   HistoriaRoute: HistoriaRoute,
   VideosRoute: VideosRoute,
+  AdminSplatRoute: AdminSplatRoute,
   AdminLoginRoute: AdminLoginRoute,
   EventosSlugRoute: EventosSlugRoute,
   NoticiasSlugRoute: NoticiasSlugRoute,

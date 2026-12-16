@@ -52,6 +52,9 @@ describe("App routing", () => {
 
     const loginMatches = router.matchRoutes("/admin/login");
     expect(loginMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/admin/login"]);
+
+    const privateSubpathMatches = router.matchRoutes("/admin/cualquier-ruta");
+    expect(privateSubpathMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/admin/$"]);
   });
 });
 

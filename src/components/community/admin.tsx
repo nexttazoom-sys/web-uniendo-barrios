@@ -1,20 +1,25 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bold,
   CalendarDays,
   Check,
+  Clock3,
   Eye,
   EyeOff,
   ExternalLink,
   Handshake,
+  Heading2,
   Image as ImageIcon,
   Inbox,
+  Italic,
+  List,
   LogOut,
   Menu,
   Newspaper,
@@ -199,7 +204,24 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
     }
     setPending(true);
     try {
-      const res = await loginFn({ data: { username: username.trim(), password } });
+      let res: { ok: true; access_token: string; refresh_token: string } | { ok: false; message: string };
+      try {
+        res = await loginFn({ data: { username: username.trim(), password } });
+      } catch {
+        const edgeRes = await supabase.functions.invoke("admin-login", {
+          body: { username: username.trim(), password },
+        });
+        if (edgeRes.error || !edgeRes.data?.ok) {
+          res = {
+            ok: false,
+            message:
+              (edgeRes.data as { message?: string } | null)?.message ??
+              "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
+          };
+        } else {
+          res = edgeRes.data;
+        }
+      }
       if (!res.ok) {
         setError(res.message);
         return;
@@ -356,11 +378,35 @@ function AdminEditor({
   onCancel: () => void;
 }) {
   const saveFn = useServerFn(saveContent);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [form, setForm] = useState<EditorFormState>(() => createInitialState(table, record));
   const [slugTouched, setSlugTouched] = useState(Boolean(record?.slug));
   const [showPreview, setShowPreview] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function applyRichFormat(kind: "bold" | "italic" | "heading" | "list") {
+    const el = bodyRef.current;
+    const value = form.body;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const selected = value.slice(start, end);
+
+    let replacement = "";
+    if (kind === "bold") replacement = `**${selected || "texto destacado"}**`;
+    else if (kind === "italic") replacement = `*${selected || "texto en cursiva"}*`;
+    else if (kind === "heading") replacement = `\n## ${selected || "Subtítulo"}\n`;
+    else replacement = `\n- ${selected || "Elemento de la lista"}`;
+
+    const next = value.slice(0, start) + replacement + value.slice(end);
+    setForm((p) => ({ ...p, body: next }));
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const cursor = start + replacement.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  }
 
   const mutation = useMutation({
     mutationFn: saveFn,
@@ -760,14 +806,52 @@ function AdminEditor({
           )}
 
           {table !== "collaborators" && (
-            <label className="field full">
-              Contenido / Descripción
+            <div className="field full">
+              <div className="rich-toolbar-header">
+                <label htmlFor={`editor-body-${table}`}>Contenido / Descripción</label>
+                <div className="rich-toolbar" role="toolbar" aria-label="Formato de texto">
+                  <button
+                    type="button"
+                    title="Negrita"
+                    aria-label="Insertar negrita"
+                    onClick={() => applyRichFormat("bold")}
+                  >
+                    <Bold size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Cursiva"
+                    aria-label="Insertar cursiva"
+                    onClick={() => applyRichFormat("italic")}
+                  >
+                    <Italic size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Subtítulo"
+                    aria-label="Insertar subtítulo"
+                    onClick={() => applyRichFormat("heading")}
+                  >
+                    <Heading2 size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Lista con viñetas"
+                    aria-label="Insertar lista"
+                    onClick={() => applyRichFormat("list")}
+                  >
+                    <List size={15} />
+                  </button>
+                </div>
+              </div>
               <textarea
+                id={`editor-body-${table}`}
+                ref={bodyRef}
                 value={form.body}
                 onChange={(e) => setForm((p) => ({ ...p, body: e.target.value }))}
-                placeholder="Puedes usar ## Subtítulos, **negrita**, *cursiva* y listas con - elemento"
+                placeholder="Escribe los detalles. Usa los botones superiores para negrita, cursiva, subtítulos o listas."
               />
-            </label>
+            </div>
           )}
 
           <div className="field full">
@@ -990,6 +1074,9 @@ export function AdminDashboard({
 
   const [tab, setTab] = useState<AdminTab>("banners");
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "scheduled" | "draft">(
+    "all",
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [editing, setEditing] = useState<
@@ -1117,14 +1204,19 @@ export function AdminDashboard({
   ];
 
   const q = searchQuery.trim().toLowerCase();
+  const nowMs = Date.now();
   const allRecords = tab === "messages" ? [] : data.content[tab];
-  const filteredRecords = q
-    ? allRecords.filter((rec) =>
-        `${rec.title} ${rec.category ?? ""} ${rec.label ?? ""} ${rec.body ?? ""} ${rec.location ?? ""}`
-          .toLowerCase()
-          .includes(q),
-      )
-    : allRecords;
+  const filteredRecords = allRecords.filter((rec) => {
+    const isScheduled = rec.status === "published" && Date.parse(rec.publish_at) > nowMs;
+    const isLivePublished = rec.status === "published" && !isScheduled;
+    if (statusFilter === "published" && !isLivePublished) return false;
+    if (statusFilter === "scheduled" && !isScheduled) return false;
+    if (statusFilter === "draft" && rec.status !== "draft") return false;
+    if (!q) return true;
+    return `${rec.title} ${rec.category ?? ""} ${rec.label ?? ""} ${rec.body ?? ""} ${rec.location ?? ""}`
+      .toLowerCase()
+      .includes(q);
+  });
 
   const filteredMessages = q
     ? data.messages.filter((m) =>
@@ -1143,6 +1235,7 @@ export function AdminDashboard({
             onClick={() => {
               setTab(id);
               setSearchQuery("");
+              setStatusFilter("all");
               setConfirmDeleteId(null);
               setEditing(null);
               setFeedback(null);
@@ -1238,19 +1331,42 @@ export function AdminDashboard({
           />
         )}
 
-        <div className="admin-search-bar">
-          <Search size={17} />
-          <input
-            type="search"
-            aria-label={`Buscar en ${TAB_META[tab].label}`}
-            placeholder={`Buscar en ${TAB_META[tab].label.toLowerCase()}…`}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery("")}>
-              <X size={16} />
-            </button>
+        <div className="admin-toolbar">
+          <div className="admin-search-bar">
+            <Search size={17} />
+            <input
+              type="search"
+              aria-label={`Buscar en ${TAB_META[tab].label}`}
+              placeholder={`Buscar en ${TAB_META[tab].label.toLowerCase()}…`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery("")}>
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          {tab !== "messages" && (
+            <div className="admin-status-filters" role="group" aria-label="Filtrar por estado">
+              {(
+                [
+                  ["all", "Todos"],
+                  ["published", "Publicados"],
+                  ["scheduled", "Programados"],
+                  ["draft", "Borradores"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`filter-button ${statusFilter === value ? "selected" : ""}`}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -1351,11 +1467,17 @@ export function AdminDashboard({
                           {tab === "collaborators" && (rec.category || "Aliado comunitario")}
                         </p>
                         <div className="admin-badges">
-                          <span
-                            className={`admin-status ${rec.status === "published" ? "published" : "draft"}`}
-                          >
-                            {rec.status === "published" ? "Publicado" : "Borrador"}
-                          </span>
+                          {rec.status === "published" && Date.parse(rec.publish_at) > nowMs ? (
+                            <span className="admin-status scheduled">
+                              <Clock3 size={12} /> Programado · {dateTimeLabel(rec.publish_at)}
+                            </span>
+                          ) : (
+                            <span
+                              className={`admin-status ${rec.status === "published" ? "published" : "draft"}`}
+                            >
+                              {rec.status === "published" ? "Publicado" : "Borrador"}
+                            </span>
+                          )}
                           {tab === "banners" && rec.active === false && (
                             <span className="admin-status">Inactivo</span>
                           )}
@@ -1365,7 +1487,7 @@ export function AdminDashboard({
                     </div>
 
                     <div className="admin-row-actions">
-                      {!searchQuery && allRecords.length > 1 && (
+                      {!searchQuery && statusFilter === "all" && allRecords.length > 1 && (
                         <>
                           <button
                             title="Subir orden"

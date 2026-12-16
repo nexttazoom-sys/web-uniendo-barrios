@@ -2817,6 +2817,69 @@ h2 {
   line-height: 1.65;
 }
 
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admin-toolbar .admin-search-bar {
+  margin-bottom: 0;
+  flex: 1 1 280px;
+}
+
+.admin-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-status-filters .filter-button {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.admin-status.scheduled {
+  background: color-mix(in oklch, var(--lime) 25%, transparent);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rich-toolbar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rich-toolbar {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.rich-toolbar button {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.rich-toolbar button:hover {
+  background: var(--primary);
+  border-color: var(--ink);
+}
+
 .admin-search-bar {
   display: flex;
   align-items: center;
