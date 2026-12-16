@@ -1,5 +1,5 @@
 import { z } from "zod";
-import defaultBannerAsset from "@/assets/paipote-cultura.png.asset.json";
+import { SITE_CONFIG } from "@/config/site";
 
 export const tables = ["banners", "events", "news", "videos", "collaborators"] as const;
 export type ContentTable = (typeof tables)[number];
@@ -50,22 +50,9 @@ export const nav = [
   ["Contacto", "/contacto"],
 ] as const;
 
-export const site = {
-  name: "Agrupación Cultural Uniendo Barrios – Paipote",
-  shortName: "Uniendo Barrios",
-  url: "https://uniendobarrios.cl",
-  email: "contacto@uniendobarrios.cl",
-  whatsapp: "56951409184",
-  whatsappDisplay: "+56 9 5140 9184",
-  defaultBanner: defaultBannerAsset.url,
-  socials: {
-    instagram: "https://www.instagram.com/uniendobarriospaipote/",
-    facebook: "https://www.facebook.com/uniendobarriospaipote/",
-    youtube: "https://www.youtube.com/@uniendobarriospaipote",
-  },
-};
+export const site = SITE_CONFIG;
 
-export function whatsappUrl(message: string, number = site.whatsapp) {
+export function whatsappUrl(message: string, number: string = site.whatsapp) {
   return /^569\d{8}$/.test(number)
     ? `https://wa.me/${number}?text=${encodeURIComponent(message)}`
     : null;
@@ -164,7 +151,11 @@ export const historyText =
 
 export function pageHead(title: string, description: string, image?: string) {
   const ogImage = image || site.defaultBanner;
-  const fullImage = ogImage.startsWith("http") ? ogImage : `${site.url}${ogImage}`;
+  const fullImage = ogImage.startsWith("http")
+    ? ogImage
+    : ogImage.startsWith("data:")
+      ? `${site.url}${site.defaultBanner}`
+      : `${site.url}${ogImage.startsWith("/") ? ogImage : `/${ogImage}`}`;
   return {
     meta: [
       { title: `${title} | Uniendo Barrios – Paipote` },

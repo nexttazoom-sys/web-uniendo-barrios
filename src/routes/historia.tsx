@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { contentQuery } from "@/lib/content-query";
-import { pageHead, historyText } from "@/lib/community";
+import { pageHead, historyText, site } from "@/lib/community";
 import { PageIntro, FinalCTA, ContactButton, Eyebrow, Reveal } from "@/components/community/site";
 import { Gallery } from "@/components/community/content";
-import photo from "@/assets/paipote-cultura.png.asset.json";
 
 export const Route = createFileRoute("/historia")({
   loader: ({ context }) => context.queryClient.ensureQueryData(contentQuery),
@@ -23,7 +22,8 @@ function History() {
     new Set([
       ...data.events.flatMap((e) => [e.image, ...(e.gallery ?? [])]),
       ...data.news.flatMap((n) => [n.image, ...(n.gallery ?? [])]),
-      photo.url,
+      site.defaultAfiche,
+      site.defaultBanner,
     ].filter(Boolean)),
   ).slice(0, 10);
 
@@ -48,8 +48,8 @@ function History() {
           </div>
           <div>
             <img
-              src={photo.url}
-              alt="Ilustración de una celebración cultural comunitaria"
+              src={site.defaultAfiche}
+              alt="Afiche de cultura comunitaria Uniendo Barrios – Paipote"
               width="1472"
               height="1104"
               fetchPriority="high"

@@ -15,8 +15,7 @@ import {
   Camera,
   Facebook,
 } from "lucide-react";
-import photo from "@/assets/paipote-cultura.png.asset.json";
-import { type ContentRecord, dateLabel, youtubeId } from "@/lib/community";
+import { type ContentRecord, dateLabel, site, youtubeId } from "@/lib/community";
 import { ContactButton, WhatsAppIcon } from "./site";
 
 function renderInlineFormatting(text: string): ReactNode[] {
@@ -95,7 +94,7 @@ export function RecordCard({
   record: ContentRecord;
   type: "events" | "news";
 }) {
-  const image = record.image || photo.url;
+  const image = record.image || site.defaultAfiche;
   const route = type === "events" ? "/eventos/$slug" : "/noticias/$slug";
   const allPhotos = Array.from(
     new Set([record.image, ...(record.gallery ?? [])].filter(Boolean)),
@@ -316,7 +315,7 @@ export function Detail({
   const combinedImages = Array.from(
     new Set([record.image, ...(record.gallery ?? [])].filter(Boolean)),
   ).slice(0, 10);
-  const galleryImages = combinedImages.length ? combinedImages : [photo.url];
+  const galleryImages = combinedImages.length ? combinedImages : [site.defaultAfiche];
 
   const shareText = `${record.title} · Uniendo Barrios – Paipote`;
   const whatsappShareUrl = currentUrl

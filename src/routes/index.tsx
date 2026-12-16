@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { contentQuery } from "@/lib/content-query";
 import { bannerIsActive, dateLabel, pageHead, site } from "@/lib/community";
-import photo from "@/assets/paipote-cultura.png.asset.json";
 import { ContactButton, Eyebrow, SectionHeading, FinalCTA, Reveal } from "@/components/community/site";
 import { RecordCard } from "@/components/community/content";
 
@@ -177,11 +176,11 @@ function Home() {
             </div>
             <div className="hero-photo">
               <img
-                src={banner?.image || photo.url}
+                src={banner?.image || site.defaultAfiche}
                 alt={
                   banner?.image
                     ? banner.title
-                    : "Ilustración de una celebración cultural comunitaria en Atacama"
+                    : "Afiche comunitario de Uniendo Barrios en Paipote"
                 }
                 width="1472"
                 height="1104"

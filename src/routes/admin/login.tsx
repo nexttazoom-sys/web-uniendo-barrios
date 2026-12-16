@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { hasActiveAdminSession } from "@/lib/cms";
 import { AdminLogin } from "@/components/community/admin";
 
 export const Route = createFileRoute("/admin/login")({
@@ -20,15 +20,14 @@ function AdminLoginPage() {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (mounted && data.session) {
+    hasActiveAdminSession()
+      .then((session) => {
+        if (mounted && session) {
           void navigate({ to: "/admin", replace: true });
         }
       })
       .catch(() => {
-        // Ignore session lookup errors
+        // Ignore session check errors
       });
     return () => {
       mounted = false;
@@ -39,6 +38,7 @@ function AdminLoginPage() {
     <AdminLogin
       onSuccess={() => {
         void queryClient.invalidateQueries({ queryKey: ["admin-content"] });
+        void queryClient.invalidateQueries({ queryKey: ["public-content"] });
         void navigate({ to: "/admin", replace: true });
       }}
     />

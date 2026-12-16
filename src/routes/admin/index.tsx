@@ -1,9 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { getAdminContent } from "@/lib/community.functions";
+import {
+  fetchAdminData,
+  hasActiveAdminSession,
+  logoutAdmin,
+  onAdminAuthChange,
+} from "@/lib/cms";
 import { AdminDashboard } from "@/components/community/admin";
 
 export const Route = createFileRoute("/admin/")({
@@ -19,36 +22,30 @@ export const Route = createFileRoute("/admin/")({
 function AdminIndexPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const fetchAdmin = useServerFn(getAdminContent);
   const [authState, setAuthState] = useState<"checking" | "signed_out" | "signed_in">("checking");
 
   useEffect(() => {
     let mounted = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setAuthState(data.session ? "signed_in" : "signed_out");
-      })
-      .catch(() => {
-        if (mounted) setAuthState("signed_out");
-      });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      setAuthState(session ? "signed_in" : "signed_out");
-    });
-
+    const sync = () => {
+      hasActiveAdminSession()
+        .then((session) => {
+          if (mounted) setAuthState(session ? "signed_in" : "signed_out");
+        })
+        .catch(() => {
+          if (mounted) setAuthState("signed_out");
+        });
+    };
+    sync();
+    const unsub = onAdminAuthChange(sync);
     return () => {
       mounted = false;
-      data.subscription.unsubscribe();
+      unsub();
     };
   }, []);
 
   const adminQuery = useQuery({
     queryKey: ["admin-content"],
-    queryFn: () => fetchAdmin(),
+    queryFn: () => fetchAdminData(),
     enabled: authState === "signed_in",
     retry: false,
   });
@@ -78,7 +75,7 @@ function AdminIndexPage() {
         void adminQuery.refetch();
       }}
       onLogout={async () => {
-        await supabase.auth.signOut();
+        await logoutAdmin();
         queryClient.removeQueries({ queryKey: ["admin-content"] });
         void navigate({ to: "/admin/login", replace: true });
       }}

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { hasActiveAdminSession } from "@/lib/cms";
 
 export const Route = createFileRoute("/admin/$")({
   component: AdminPrivateRedirect,
@@ -17,11 +17,10 @@ function AdminPrivateRedirect() {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
+    hasActiveAdminSession()
+      .then((session) => {
         if (!mounted) return;
-        void navigate({ to: data.session ? "/admin" : "/admin/login", replace: true });
+        void navigate({ to: session ? "/admin" : "/admin/login", replace: true });
       })
       .catch(() => {
         if (mounted) void navigate({ to: "/admin/login", replace: true });

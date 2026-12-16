@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Mail, MapPin, ArrowUpRight, Instagram, Facebook, Youtube } from "lucide-react";
 import { pageHead, site, contactSchema, whatsappUrl } from "@/lib/community";
-import { submitContact } from "@/lib/community.functions";
+import { submitContactForm } from "@/lib/cms";
 import { PageIntro, ContactButton, WhatsAppIcon } from "@/components/community/site";
 
 export const Route = createFileRoute("/contacto")({
@@ -17,8 +16,15 @@ export const Route = createFileRoute("/contacto")({
 });
 
 function Contact() {
-  const submit = useServerFn(submitContact);
-  const mutation = useMutation({ mutationFn: submit });
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: submitContactForm,
+    onSuccess: (res) => {
+      if (res.ok) {
+        void queryClient.invalidateQueries({ queryKey: ["admin-content"] });
+      }
+    },
+  });
   const [validationError, setValidationError] = useState<string | null>(null);
   const directWhatsapp = whatsappUrl(
     "Hola, les escribo desde la página de contacto de Uniendo Barrios.",
@@ -59,7 +65,7 @@ function Contact() {
             rel="noopener noreferrer"
           >
             <MapPin size={18} />
-            Paipote, Atacama, Chile
+            {site.location}
           </a>
           <div className="contact-socials">
             <span>REDES SOCIALES</span>
@@ -129,7 +135,7 @@ function Contact() {
                   );
                   return;
                 }
-                mutation.mutate({ data: result.data });
+                mutation.mutate(result.data);
               }}
             >
               <h2 className="form-title">CUÉNTANOS TU IDEA</h2>
@@ -197,8 +203,8 @@ function Contact() {
               )}
               {(mutation.isError || mutation.data?.ok === false) && (
                 <p className="form-status form-error" role="alert">
-                  No pudimos guardar tu mensaje. Inténtalo nuevamente o escríbenos por Contacto
-                  Directo o correo.
+                  {mutation.data?.error ??
+                    "No pudimos guardar tu mensaje. Inténtalo nuevamente o escríbenos por Contacto Directo o correo."}
                 </p>
               )}
             </form>

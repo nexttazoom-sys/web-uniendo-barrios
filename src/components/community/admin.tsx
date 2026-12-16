@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent } from "react";
 import {
   ArrowDown,
@@ -11,10 +10,13 @@ import {
   CalendarDays,
   Check,
   Clock3,
+  Database,
+  Download,
   Eye,
   EyeOff,
   ExternalLink,
   Handshake,
+  HardDrive,
   Heading2,
   Image as ImageIcon,
   Inbox,
@@ -32,33 +34,29 @@ import {
   Video,
   X,
 } from "lucide-react";
-import logo from "@/assets/uniendo-barrios-logo.jpeg.asset.json";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  deleteAdminRecord,
+  exportLocalStoreJson,
+  importLocalStoreJson,
+  loginAdmin,
+  reorderAdminRecords,
+  saveAdminRecord,
+  uploadAdminMedia,
+  type AdminData,
+  type RecordPayload,
+} from "@/lib/cms";
 import {
   dateLabel,
   dateTimeLabel,
+  site,
   slugify,
   youtubeId,
-  type ContactSubmission,
   type ContentRecord,
   type ContentTable,
-  type PublicContent,
 } from "@/lib/community";
-import {
-  adminLogin,
-  deleteContent,
-  reorderContent,
-  saveContent,
-} from "@/lib/community.functions";
 import { RichBody, VideoPlayer } from "./content";
 
 export type AdminTab = ContentTable | "messages";
-
-type AdminData = {
-  content: PublicContent;
-  messages: ContactSubmission[];
-  signedUrls: Record<string, string>;
-};
 
 const TAB_META: Record<AdminTab, { label: string; singular: string; description: string }> = {
   banners: {
@@ -123,7 +121,10 @@ function sanitizeFileName(name: string, overrideExt?: string) {
   return `${base || "imagen"}.${ext}`;
 }
 
-async function optimizeImageFile(file: File, maxWidth = 1600): Promise<{ blob: Blob; ext: string; contentType: string }> {
+async function optimizeImageFile(
+  file: File,
+  maxWidth = 1600,
+): Promise<{ blob: Blob; ext: string; contentType: string }> {
   if (file.type === "image/svg+xml" || file.type === "image/gif") {
     return {
       blob: file,
@@ -146,13 +147,16 @@ async function optimizeImageFile(file: File, maxWidth = 1600): Promise<{ blob: B
       canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        resolve({ blob: file, ext: file.type === "image/png" ? "png" : "jpg", contentType: file.type });
+        resolve({
+          blob: file,
+          ext: file.type === "image/png" ? "png" : "jpg",
+          contentType: file.type,
+        });
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
-      const keepPng = file.type === "image/png";
-      const outType = keepPng ? "image/webp" : "image/jpeg";
-      const outExt = keepPng ? "webp" : "jpg";
+      const outType = file.type === "image/png" ? "image/webp" : "image/jpeg";
+      const outExt = file.type === "image/png" ? "webp" : "jpg";
       canvas.toBlob(
         (blob) => {
           if (blob && blob.size < file.size) {
@@ -181,14 +185,18 @@ async function optimizeImageFile(file: File, maxWidth = 1600): Promise<{ blob: B
 
 function resolvePreviewUrl(path: string, signedUrls: Record<string, string>) {
   if (!path) return "";
-  if (path.startsWith("/__l5e/") || path.startsWith("http://") || path.startsWith("https://")) {
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("/") ||
+    path.startsWith("data:")
+  ) {
     return path;
   }
   return signedUrls[path] ?? "";
 }
 
 export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
-  const loginFn = useServerFn(adminLogin);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -204,34 +212,9 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
     }
     setPending(true);
     try {
-      let res: { ok: true; access_token: string; refresh_token: string } | { ok: false; message: string };
-      try {
-        res = await loginFn({ data: { username: username.trim(), password } });
-      } catch {
-        const edgeRes = await supabase.functions.invoke("admin-login", {
-          body: { username: username.trim(), password },
-        });
-        if (edgeRes.error || !edgeRes.data?.ok) {
-          res = {
-            ok: false,
-            message:
-              (edgeRes.data as { message?: string } | null)?.message ??
-              "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
-          };
-        } else {
-          res = edgeRes.data;
-        }
-      }
+      const res = await loginAdmin(username.trim(), password);
       if (!res.ok) {
         setError(res.message);
-        return;
-      }
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: res.access_token,
-        refresh_token: res.refresh_token,
-      });
-      if (sessionError) {
-        setError("No pudimos activar la sesión. Inténtalo nuevamente.");
         return;
       }
       onSuccess();
@@ -245,7 +228,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div className="admin-login">
       <div className="login-card">
-        <img src={logo.url} width="82" height="82" alt="Uniendo Barrios" />
+        <img src={site.logo} width="82" height="82" alt="Uniendo Barrios" />
         <h1>ADMINISTRACIÓN</h1>
         <p>
           Ingresa con tu cuenta de administrador para gestionar portada, eventos, noticias, videos,
@@ -377,7 +360,6 @@ function AdminEditor({
   onSaved: (message: string) => void;
   onCancel: () => void;
 }) {
-  const saveFn = useServerFn(saveContent);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [form, setForm] = useState<EditorFormState>(() => createInitialState(table, record));
   const [slugTouched, setSlugTouched] = useState(Boolean(record?.slug));
@@ -409,7 +391,7 @@ function AdminEditor({
   }
 
   const mutation = useMutation({
-    mutationFn: saveFn,
+    mutationFn: saveAdminRecord,
     onSuccess: () => {
       onSaved(record ? "Cambios guardados correctamente." : "Contenido creado correctamente.");
     },
@@ -443,24 +425,23 @@ function AdminEditor({
           continue;
         }
 
-        const optimized = await optimizeImageFile(file, table === "collaborators" ? 800 : 1600);
-        const path = `${table}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${sanitizeFileName(file.name, optimized.ext)}`;
-        const { error: uploadError } = await supabase.storage
-          .from("community-media")
-          .upload(path, optimized.blob, { upsert: false, contentType: optimized.contentType });
-
-        if (uploadError) {
-          setError(`No pudimos subir ${file.name}: ${uploadError.message}`);
-          continue;
+        const optimized = await optimizeImageFile(file, table === "collaborators" ? 800 : 1200);
+        try {
+          const uploaded = await uploadAdminMedia({
+            table,
+            fileName: sanitizeFileName(file.name, optimized.ext),
+            blob: optimized.blob,
+            contentType: optimized.contentType,
+          });
+          if (uploaded.previewUrl) {
+            onSignedUrl(uploaded.path, uploaded.previewUrl);
+          }
+          uploadedPaths.push(uploaded.path);
+        } catch (err) {
+          setError(
+            `No pudimos subir ${file.name}: ${err instanceof Error ? err.message : "error"}`,
+          );
         }
-
-        const { data: signed } = await supabase.storage
-          .from("community-media")
-          .createSignedUrl(path, 3600);
-        if (signed?.signedUrl) {
-          onSignedUrl(path, signed.signedUrl);
-        }
-        uploadedPaths.push(path);
       }
 
       if (uploadedPaths.length > 0) {
@@ -538,7 +519,7 @@ function AdminEditor({
       return;
     }
 
-    const payload: Parameters<typeof saveFn>[0]["data"]["record"] = {
+    const payload: RecordPayload = {
       title,
       image: form.image.trim(),
       sort_order: Number.isFinite(form.sort_order) ? Math.max(0, Math.floor(form.sort_order)) : 0,
@@ -577,11 +558,9 @@ function AdminEditor({
     }
 
     mutation.mutate({
-      data: {
-        table,
-        ...(record?.id ? { id: record.id } : {}),
-        record: payload,
-      },
+      table,
+      ...(record?.id ? { id: record.id } : {}),
+      record: payload,
     });
   }
 
@@ -920,7 +899,7 @@ function AdminEditor({
                   {form.gallery.map((path, idx) => {
                     const url = resolvePreviewUrl(path, signedUrls);
                     return (
-                      <div key={path + idx}>
+                      <div key={path.slice(0, 48) + idx}>
                         {url ? (
                           <img src={url} alt={`Foto ${idx + 1}`} loading="lazy" />
                         ) : (
@@ -1068,9 +1047,6 @@ export function AdminDashboard({
   isFetching: boolean;
 }) {
   const queryClient = useQueryClient();
-  const deleteFn = useServerFn(deleteContent);
-  const saveFn = useServerFn(saveContent);
-  const reorderFn = useServerFn(reorderContent);
 
   const [tab, setTab] = useState<AdminTab>("banners");
   const [searchQuery, setSearchQuery] = useState("");
@@ -1090,7 +1066,7 @@ export function AdminDashboard({
   const mergedSignedUrls = { ...data.signedUrls, ...localSignedUrls };
 
   const deleteMutation = useMutation({
-    mutationFn: deleteFn,
+    mutationFn: deleteAdminRecord,
     onSuccess: () => {
       setConfirmDeleteId(null);
       setFeedback({ type: "success", text: "Elemento eliminado correctamente." });
@@ -1106,7 +1082,7 @@ export function AdminDashboard({
   });
 
   const reorderMutation = useMutation({
-    mutationFn: reorderFn,
+    mutationFn: reorderAdminRecords,
     onSuccess: () => {
       setFeedback({ type: "success", text: "Orden actualizado." });
       void queryClient.invalidateQueries({ queryKey: ["public-content"] });
@@ -1121,7 +1097,7 @@ export function AdminDashboard({
   });
 
   const quickToggleMutation = useMutation({
-    mutationFn: saveFn,
+    mutationFn: saveAdminRecord,
     onSuccess: () => {
       setFeedback({ type: "success", text: "Estado de publicación actualizado." });
       void queryClient.invalidateQueries({ queryKey: ["public-content"] });
@@ -1137,7 +1113,7 @@ export function AdminDashboard({
 
   function handleQuickToggle(table: ContentTable, record: ContentRecord) {
     const nextStatus = record.status === "published" ? "draft" : "published";
-    const payload: Parameters<typeof saveFn>[0]["data"]["record"] = {
+    const payload: RecordPayload = {
       title: record.title,
       image: record.image ?? "",
       sort_order: record.sort_order ?? 0,
@@ -1174,7 +1150,7 @@ export function AdminDashboard({
       payload.category = record.category ?? "Aliado comunitario";
     }
 
-    quickToggleMutation.mutate({ data: { table, id: record.id, record: payload } });
+    quickToggleMutation.mutate({ table, id: record.id, record: payload });
   }
 
   function handleMove(table: ContentTable, records: ContentRecord[], idx: number, delta: -1 | 1) {
@@ -1187,11 +1163,37 @@ export function AdminDashboard({
     reordered[idx] = swap;
     reordered[target] = current;
     reorderMutation.mutate({
-      data: {
-        table,
-        items: reordered.map((item, i) => ({ id: item.id, sort_order: i })),
-      },
+      table,
+      items: reordered.map((item, i) => ({ id: item.id, sort_order: i })),
     });
+  }
+
+  function handleExportBackup() {
+    const json = exportLocalStoreJson();
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `uniendo-barrios-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportBackup(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importLocalStoreJson(text);
+      void queryClient.invalidateQueries({ queryKey: ["public-content"] });
+      onRefresh();
+      setFeedback({ type: "success", text: "Respaldo JSON importado correctamente." });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "No pudimos leer el archivo JSON.",
+      });
+    }
   }
 
   const sidebarItems: { id: AdminTab; icon: typeof ImageIcon; count: number }[] = [
@@ -1227,7 +1229,11 @@ export function AdminDashboard({
   return (
     <div className={`admin-layout ${sidebarOpen ? "expanded" : ""}`}>
       <aside className="admin-sidebar" aria-label="Menú de administración">
-        <img src={logo.url} width="78" height="78" alt="Uniendo Barrios" />
+        <img src={site.logo} width="78" height="78" alt="Uniendo Barrios" />
+        <div className="admin-mode-pill" title="Origen de datos activo">
+          {data.mode === "supabase" ? <Database size={14} /> : <HardDrive size={14} />}
+          <span>{data.mode === "supabase" ? "Supabase conectado" : "Modo Local (sin BD)"}</span>
+        </div>
         {sidebarItems.map(({ id, icon: Icon, count }) => (
           <button
             key={id}
@@ -1249,6 +1255,27 @@ export function AdminDashboard({
         ))}
 
         <div className="admin-bottom">
+          {data.mode === "local" && (
+            <>
+              <button type="button" onClick={handleExportBackup}>
+                <Download size={16} />
+                <span>Exportar JSON</span>
+              </button>
+              <label className="admin-import-btn">
+                <Upload size={16} />
+                <span>Importar JSON</span>
+                <input
+                  type="file"
+                  accept="application/json"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    void handleImportBackup(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </>
+          )}
           <Link to="/">
             <ExternalLink size={16} />
             <span>Ver sitio público</span>
@@ -1342,7 +1369,11 @@ export function AdminDashboard({
               onChange={(e) => setSearchQuery(e.target.value)}
             />
             {searchQuery && (
-              <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery("")}>
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                onClick={() => setSearchQuery("")}
+              >
                 <X size={16} />
               </button>
             )}
@@ -1404,9 +1435,7 @@ export function AdminDashboard({
                           className="confirm-yes"
                           disabled={deleteMutation.isPending}
                           onClick={() =>
-                            deleteMutation.mutate({
-                              data: { table: "contact_submissions", id: msg.id },
-                            })
+                            deleteMutation.mutate({ table: "contact_submissions", id: msg.id })
                           }
                         >
                           Confirmar
@@ -1547,9 +1576,7 @@ export function AdminDashboard({
                           <button
                             className="confirm-yes"
                             disabled={deleteMutation.isPending}
-                            onClick={() =>
-                              deleteMutation.mutate({ data: { table: tab, id: rec.id } })
-                            }
+                            onClick={() => deleteMutation.mutate({ table: tab, id: rec.id })}
                           >
                             Confirmar
                           </button>

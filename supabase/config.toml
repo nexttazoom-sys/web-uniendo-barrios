@@ -1,4 +1,5 @@
-project_id = "kydusqkeerjgcxtsurhq"
+# Reemplaza este valor por el Project ID de tu proyecto en Supabase (Settings → General)
+project_id = "your-supabase-project-id"
 
 [functions.admin-login]
 verify_jwt = false

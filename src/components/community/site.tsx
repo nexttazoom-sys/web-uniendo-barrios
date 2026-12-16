@@ -13,8 +13,7 @@ import {
   LogIn,
   ShieldCheck,
 } from "lucide-react";
-import logo from "@/assets/uniendo-barrios-logo.jpeg.asset.json";
-import { supabase } from "@/integrations/supabase/client";
+import { hasActiveAdminSession, onAdminAuthChange } from "@/lib/cms";
 import { nav, site, whatsappUrl } from "@/lib/community";
 
 export function WhatsAppIcon({ size = 18 }: { size?: number }) {
@@ -121,20 +120,20 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (mounted) setIsLoggedIn(Boolean(data.session));
-      })
-      .catch(() => {
-        if (mounted) setIsLoggedIn(false);
-      });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) setIsLoggedIn(Boolean(session));
-    });
+    const sync = () => {
+      hasActiveAdminSession()
+        .then((session) => {
+          if (mounted) setIsLoggedIn(Boolean(session));
+        })
+        .catch(() => {
+          if (mounted) setIsLoggedIn(false);
+        });
+    };
+    sync();
+    const unsub = onAdminAuthChange(sync);
     return () => {
       mounted = false;
-      data.subscription.unsubscribe();
+      unsub();
     };
   }, []);
 
@@ -152,7 +151,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <div className="topbar">
         <div className="container topbar-inner">
           <span>
-            <MapPin size={13} /> Paipote, Atacama, Chile
+            <MapPin size={13} /> {site.location}
           </span>
           <a href={`mailto:${site.email}`}>
             <Mail size={13} />
@@ -165,7 +164,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="container header-inner">
           <Link to="/" aria-label="Uniendo Barrios · Inicio" className="brand">
             <img
-              src={logo.url}
+              src={site.logo}
               width="66"
               height="66"
               alt="Agrupación Cultural Uniendo Barrios"
@@ -185,7 +184,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <Link
               to={isLoggedIn ? "/admin" : "/admin/login"}
               className="admin-login-btn"
-              aria-label={isLoggedIn ? "Ir al Panel de Administración" : "Iniciar sesión como administrador"}
+              aria-label={
+                isLoggedIn ? "Ir al Panel de Administración" : "Iniciar sesión como administrador"
+              }
             >
               {isLoggedIn ? <ShieldCheck size={16} /> : <LogIn size={16} />}
               <span>{isLoggedIn ? "Panel Admin" : "Login"}</span>
@@ -225,7 +226,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="container footer-grid">
           <div>
             <img
-              src={logo.url}
+              src={site.logo}
               width="108"
               height="108"
               alt="Uniendo Barrios · Paipote"
@@ -275,7 +276,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <h3>ENCONTRÉMONOS</h3>
             <span>
               <MapPin size={16} />
-              Paipote, Atacama, Chile
+              {site.location}
             </span>
             <a href={`mailto:${site.email}`}>
               <Mail size={16} />
@@ -298,7 +299,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="container footer-bottom">
-          <span>© {new Date().getUTCFullYear()} Agrupación Cultural Uniendo Barrios – Paipote.</span>
+          <span>© {new Date().getUTCFullYear()} {site.name}.</span>
           <span>
             Hecho con cariño, desde Paipote, Atacama. <span className="yellow-star">✳</span>
           </span>

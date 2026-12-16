@@ -2,6 +2,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
+import { SITE_CONFIG, WHATSAPP_PUBLICIDAD } from "@/config/site";
+import { createSeedStore, fetchPublicContent, loginAdmin, sha256Hex } from "@/lib/cms";
 import {
   bannerIsActive,
   contactSchema,
@@ -13,13 +15,11 @@ import {
 } from "@/lib/community";
 import { routeTree } from "@/routeTree.gen";
 
-// Match routes without running loaders or rendering: loaders may need a server or
-// network the test run lacks, and jsdom never loads the stylesheets React waits on.
 describe("App routing", () => {
   const createTestRouter = () =>
     createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-  it("matches all public routes, /admin, and /admin/login", () => {
+  it("matches all public routes, /admin, /admin/login, and /admin/*", () => {
     const router = createTestRouter();
     const paths = [
       "/",
@@ -33,6 +33,7 @@ describe("App routing", () => {
       "/contacto",
       "/admin",
       "/admin/login",
+      "/admin/cualquier-ruta",
     ];
 
     for (const path of paths) {
@@ -41,27 +42,40 @@ describe("App routing", () => {
     }
   });
 
-  it("renders event, news detail, and admin login pages directly under root", () => {
+  it("renders event, news detail, and admin routes directly under root", () => {
     const router = createTestRouter();
 
-    const eventMatches = router.matchRoutes("/eventos/rescatando-la-memoria-de-paipote");
-    expect(eventMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/eventos/$slug"]);
+    expect(
+      router.matchRoutes("/eventos/rescatando-la-memoria-de-paipote").map((m) => m.routeId),
+    ).toEqual([rootRouteId, "/eventos/$slug"]);
 
-    const newsMatches = router.matchRoutes("/noticias/un-encuentro-con-la-memoria");
-    expect(newsMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/noticias/$slug"]);
+    expect(
+      router.matchRoutes("/noticias/un-encuentro-con-la-memoria").map((m) => m.routeId),
+    ).toEqual([rootRouteId, "/noticias/$slug"]);
 
-    const loginMatches = router.matchRoutes("/admin/login");
-    expect(loginMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/admin/login"]);
+    expect(router.matchRoutes("/admin/login").map((m) => m.routeId)).toEqual([
+      rootRouteId,
+      "/admin/login",
+    ]);
 
-    const privateSubpathMatches = router.matchRoutes("/admin/cualquier-ruta");
-    expect(privateSubpathMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/admin/$"]);
+    expect(router.matchRoutes("/admin/cualquier-ruta").map((m) => m.routeId)).toEqual([
+      rootRouteId,
+      "/admin/$",
+    ]);
   });
 });
 
-describe("Community helpers", () => {
-  it("connects the official WhatsApp number +56 9 5140 9184", () => {
+describe("Independent site config & assets", () => {
+  it("centralizes WhatsApp, email, domain, and local images without Lovable URLs", () => {
+    expect(WHATSAPP_PUBLICIDAD).toBe("56951409184");
     expect(site.whatsapp).toBe("56951409184");
-    expect(site.whatsappDisplay).toBe("+56 9 5140 9184");
+    expect(site.email).toBe("contacto@uniendobarrios.cl");
+    expect(SITE_CONFIG.domain).toBe("uniendobarrios.cl");
+    expect(SITE_CONFIG.logo).toBe("/images/logo-uniendo-barrios.jpg");
+    expect(SITE_CONFIG.defaultAfiche).toBe("/images/afiche-paipote.jpg");
+    expect(SITE_CONFIG.defaultBanner).toBe("/images/og-banner.jpg");
+    expect(SITE_CONFIG.logo).not.toContain("__l5e");
+    expect(SITE_CONFIG.defaultBanner).not.toContain("__l5e");
     expect(whatsappUrl("Hola Uniendo Barrios")).toBe(
       "https://wa.me/56951409184?text=Hola%20Uniendo%20Barrios",
     );
@@ -72,13 +86,36 @@ describe("Community helpers", () => {
     const ogImage = defaultHead.meta.find(
       (m) => "property" in m && m.property === "og:image",
     ) as { content?: string } | undefined;
-    expect(ogImage?.content).toContain("https://uniendobarrios.cl/");
+    expect(ogImage?.content).toBe("https://uniendobarrios.cl/images/og-banner.jpg");
 
     const customHead = pageHead("Noticia", "Extracto", "https://cdn.example.com/foto.jpg");
     const customOg = customHead.meta.find(
       (m) => "property" in m && m.property === "og:image",
     ) as { content?: string } | undefined;
     expect(customOg?.content).toBe("https://cdn.example.com/foto.jpg");
+  });
+});
+
+describe("Community helpers & hybrid CMS", () => {
+  it("loads seeded public content cleanly without any database configured", async () => {
+    const seed = createSeedStore();
+    expect(seed.content.banners.length).toBeGreaterThanOrEqual(3);
+    expect(seed.content.events.length).toBeGreaterThanOrEqual(1);
+    expect(seed.content.collaborators.length).toBeGreaterThanOrEqual(2);
+
+    const content = await fetchPublicContent();
+    expect(content.banners.length).toBeGreaterThanOrEqual(1);
+    expect(content.events[0]?.slug).toBe("rescatando-la-memoria-de-paipote");
+  });
+
+  it("rejects invalid login attempts with generic error message", async () => {
+    const res = await loginAdmin("usuario_invalido", "clave_incorrecta");
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.message).toContain("No pudimos iniciar sesión");
+    }
+    const digest = await sha256Hex("test");
+    expect(digest).toHaveLength(64);
   });
 
   it("parses valid YouTube URLs and rejects invalid ones", () => {

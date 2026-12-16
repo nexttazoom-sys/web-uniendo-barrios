@@ -1,0 +1,5 @@
+# Redirigir www a dominio principal sin www (Netlify / Cloudflare Pages)
+https://www.uniendobarrios.cl/*  https://uniendobarrios.cl/:splat  301!
+
+# Fallback SPA para todas las rutas de React / TanStack Router
+/*  /index.html  200
