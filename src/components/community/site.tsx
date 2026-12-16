@@ -10,8 +10,11 @@ import {
   Instagram,
   Youtube,
   Facebook,
+  LogIn,
+  ShieldCheck,
 } from "lucide-react";
 import logo from "@/assets/uniendo-barrios-logo.jpeg.asset.json";
+import { supabase } from "@/integrations/supabase/client";
 import { nav, site, whatsappUrl } from "@/lib/community";
 
 export function WhatsAppIcon({ size = 18 }: { size?: number }) {
@@ -114,6 +117,26 @@ export function Reveal({
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, setOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (mounted) setIsLoggedIn(Boolean(data.session));
+      })
+      .catch(() => {
+        if (mounted) setIsLoggedIn(false);
+      });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) setIsLoggedIn(Boolean(session));
+    });
+    return () => {
+      mounted = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
 
   if (path.startsWith("/admin")) {
     return <>{children}</>;
@@ -159,6 +182,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
             })}
           </nav>
           <div className="header-actions">
+            <Link
+              to={isLoggedIn ? "/admin" : "/admin/login"}
+              className="admin-login-btn"
+              aria-label={isLoggedIn ? "Ir al Panel de Administración" : "Iniciar sesión como administrador"}
+            >
+              {isLoggedIn ? <ShieldCheck size={16} /> : <LogIn size={16} />}
+              <span>{isLoggedIn ? "Panel Admin" : "Login"}</span>
+            </Link>
             <ContactButton />
             <button
               className="mobile-toggle"
@@ -178,6 +209,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 <ArrowUpRight size={18} />
               </Link>
             ))}
+            <Link
+              to={isLoggedIn ? "/admin" : "/admin/login"}
+              className="mobile-login-link"
+              onClick={() => setOpen(false)}
+            >
+              {isLoggedIn ? "Panel de Administración" : "Login Administrador"}
+              {isLoggedIn ? <ShieldCheck size={18} /> : <LogIn size={18} />}
+            </Link>
           </nav>
         )}
       </header>

@@ -293,7 +293,34 @@
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.admin-login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s, transform 0.2s;
+}
+
+.admin-login-btn:hover {
+  background: var(--ink);
+  color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.mobile-login-link {
+  font-weight: 700 !important;
+  color: var(--ink);
 }
 
 .contact-button {
@@ -2359,7 +2386,11 @@ h2 {
     margin-left: auto;
   }
   .header-actions .contact-button {
-    padding: 10px 15px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  .admin-login-btn {
+    padding: 9px 12px;
     font-size: 13px;
   }
   .mobile-toggle {
@@ -2587,6 +2618,12 @@ h2 {
     padding: 12px 16px;
     right: 14px;
     bottom: 14px;
+  }
+  .admin-login-btn span {
+    display: none;
+  }
+  .admin-login-btn {
+    padding: 9px;
   }
   .heading-star {
     display: none;
