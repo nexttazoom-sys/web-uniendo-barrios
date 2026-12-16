@@ -21,6 +21,7 @@ export const Route = createFileRoute("/noticias/$slug")({
     pageHead(
       loaderData?.record.title ?? "Noticia",
       loaderData?.record.body?.slice(0, 150) ?? "Historias de Uniendo Barrios en Paipote.",
+      loaderData?.record.image,
     ),
 });
 

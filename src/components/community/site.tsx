@@ -1,38 +1,113 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { ArrowUpRight, MapPin, Mail, Menu, X, MessageCircle, ArrowRight } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowUpRight,
+  MapPin,
+  Mail,
+  Menu,
+  X,
+  ArrowRight,
+  Instagram,
+  Youtube,
+  Facebook,
+} from "lucide-react";
 import logo from "@/assets/uniendo-barrios-logo.jpeg.asset.json";
 import { nav, site, whatsappUrl } from "@/lib/community";
+
+export function WhatsAppIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .1 5.36.1 11.96c0 2.1.55 4.16 1.6 5.97L0 24l6.24-1.64a11.9 11.9 0 0 0 5.82 1.48h.01c6.6 0 11.96-5.36 11.96-11.96 0-3.2-1.25-6.2-3.51-8.4Zm-8.46 18.34h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.22-3.7.97.99-3.6-.24-.37a9.89 9.89 0 0 1-1.52-5.26c0-5.47 4.46-9.93 9.94-9.93 2.65 0 5.15 1.03 7.02 2.91a9.87 9.87 0 0 1 2.9 7.03c0 5.48-4.46 9.93-9.97 9.85Zm5.45-7.44c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.08-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.14-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+    </svg>
+  );
+}
 
 export function ContactButton({
   message = "Hola, quiero conocer más sobre Uniendo Barrios.",
   floating = false,
-  label,
+  compact = false,
+  size = "default",
 }: {
   message?: string;
   floating?: boolean;
-  label?: string;
+  compact?: boolean;
+  size?: "default" | "lg";
 }) {
   const url = whatsappUrl(message);
-  const text = label ?? (floating ? "WhatsApp" : "WhatsApp");
+  const classes = [
+    "contact-button",
+    floating ? "floating-contact" : "",
+    compact ? "contact-button-compact" : "",
+    size === "lg" ? "contact-button-lg" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return url ? (
     <a
-      className={`contact-button ${floating ? "floating-contact" : ""}`}
+      className={classes}
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${text} (${site.whatsappDisplay})`}
+      aria-label={`Contacto Directo por WhatsApp (${site.whatsappDisplay})`}
     >
-      <MessageCircle size={18} />
-      {text}
-      {!floating && <ArrowUpRight size={16} />}
+      <WhatsAppIcon size={compact ? 16 : size === "lg" ? 22 : 18} />
+      Contacto Directo
+      {!floating && !compact && <ArrowUpRight size={16} />}
     </a>
   ) : (
-    <Link to="/contacto" className={`contact-button ${floating ? "floating-contact" : ""}`}>
-      <MessageCircle size={18} />
-      {text}
-      {!floating && <ArrowUpRight size={16} />}
+    <Link to="/contacto" className={classes}>
+      <WhatsAppIcon size={compact ? 16 : size === "lg" ? 22 : 18} />
+      Contacto Directo
+      {!floating && !compact && <ArrowUpRight size={16} />}
     </Link>
+  );
+}
+
+export function Reveal({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -40px 0px", threshold: 0.08 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className={`reveal ${visible ? "is-visible" : ""} ${className}`.trim()}>
+      {children}
+    </div>
   );
 }
 
@@ -122,6 +197,32 @@ export function SiteShell({ children }: { children: ReactNode }) {
               <br />
               Desde Paipote, para todos nuestros barrios.
             </p>
+            <div className="social-links" aria-label="Redes sociales">
+              <a
+                href={site.socials.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram de Uniendo Barrios"
+              >
+                <Instagram size={18} />
+              </a>
+              <a
+                href={site.socials.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook de Uniendo Barrios"
+              >
+                <Facebook size={18} />
+              </a>
+              <a
+                href={site.socials.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="YouTube de Uniendo Barrios"
+              >
+                <Youtube size={18} />
+              </a>
+            </div>
           </div>
           <div>
             <h3>EXPLORA</h3>
@@ -143,11 +244,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </a>
             {footerWhatsapp && (
               <a href={footerWhatsapp} target="_blank" rel="noopener noreferrer">
-                <MessageCircle size={16} />
+                <WhatsAppIcon size={16} />
                 {site.whatsappDisplay}
               </a>
             )}
-            <ContactButton label="Escribir por WhatsApp" />
+            <ContactButton />
           </div>
           <div>
             <h3>SOMOS COMUNIDAD</h3>
@@ -158,9 +259,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="container footer-bottom">
-          <span>© {new Date().getUTCFullYear()} Agrupación Cultural Uniendo Barrios.</span>
+          <span>© {new Date().getUTCFullYear()} Agrupación Cultural Uniendo Barrios – Paipote.</span>
           <span>
-            Hecho con cariño, desde Paipote. <span className="yellow-star">✳</span>
+            Hecho con cariño, desde Paipote, Atacama. <span className="yellow-star">✳</span>
           </span>
         </div>
       </footer>
@@ -234,15 +335,17 @@ export function SectionHeading({
 
 export function FinalCTA() {
   return (
-    <section className="container final-cta">
-      <div className="cta-star">✳</div>
-      <div>
-        <span>CADA GRAN IDEA COMIENZA CON UNA CONVERSACIÓN</span>
-        <h2>¿HABLAMOS POR WHATSAPP?</h2>
-        <p>¿Inscripciones, una colaboración o ganas de participar? Te respondemos rápido.</p>
-      </div>
-      <ContactButton label="Escribir ahora" />
-      <ArrowRight className="cta-arrow" size={90} />
-    </section>
+    <Reveal>
+      <section className="container final-cta">
+        <div className="cta-star">✳</div>
+        <div>
+          <span>CADA GRAN IDEA COMIENZA CON UNA CONVERSACIÓN</span>
+          <h2>¿HABLAMOS?</h2>
+          <p>Inscripciones, ofertas, colaboraciones y consultas. Te respondemos rápido.</p>
+        </div>
+        <ContactButton size="lg" />
+        <ArrowRight className="cta-arrow" size={90} />
+      </section>
+    </Reveal>
   );
 }

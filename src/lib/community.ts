@@ -1,4 +1,5 @@
 import { z } from "zod";
+import defaultBannerAsset from "@/assets/paipote-cultura.png.asset.json";
 
 export const tables = ["banners", "events", "news", "videos", "collaborators"] as const;
 export type ContentTable = (typeof tables)[number];
@@ -50,11 +51,18 @@ export const nav = [
 ] as const;
 
 export const site = {
-  name: "Uniendo Barrios",
+  name: "Agrupación Cultural Uniendo Barrios – Paipote",
+  shortName: "Uniendo Barrios",
+  url: "https://uniendobarrios.cl",
   email: "contacto@uniendobarrios.cl",
   whatsapp: "56951409184",
   whatsappDisplay: "+56 9 5140 9184",
-  youtube: "",
+  defaultBanner: defaultBannerAsset.url,
+  socials: {
+    instagram: "https://www.instagram.com/uniendobarriospaipote/",
+    facebook: "https://www.facebook.com/uniendobarriospaipote/",
+    youtube: "https://www.youtube.com/@uniendobarriospaipote",
+  },
 };
 
 export function whatsappUrl(message: string, number = site.whatsapp) {
@@ -154,15 +162,28 @@ export function dateTimeLabel(value: string) {
 export const historyText =
   "La Agrupación UNIENDO BARRIOS se creó el año 2016, luego del gran aluvión del 2015, con la finalidad de promover la cultura entregando alegría en un lugar que había quedado desolado tras el desastre. Así se creó un espacio de alegría y entretención que antes no contaba con un evento como este. La iniciativa se hizo junto a Kalambrester United Fútbol Club, y luego se integraron más agrupaciones.";
 
-export function pageHead(title: string, description: string) {
+export function pageHead(title: string, description: string, image?: string) {
+  const ogImage = image || site.defaultBanner;
+  const fullImage = ogImage.startsWith("http") ? ogImage : `${site.url}${ogImage}`;
   return {
     meta: [
-      { title: `${title} | Uniendo Barrios · Paipote` },
+      { title: `${title} | Uniendo Barrios – Paipote` },
       { name: "description", content: description },
-      { property: "og:title", content: title },
+      {
+        name: "keywords",
+        content:
+          "Paipote, cultura Paipote, Uniendo Barrios, agrupación cultural Paipote, Atacama, Copiapó, talleres Paipote, eventos comunitarios",
+      },
+      { property: "og:title", content: `${title} | Uniendo Barrios – Paipote` },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
+      { property: "og:locale", content: "es_CL" },
+      { property: "og:site_name", content: site.name },
+      { property: "og:image", content: fullImage },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: `${title} | Uniendo Barrios – Paipote` },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: fullImage },
     ],
   };
 }

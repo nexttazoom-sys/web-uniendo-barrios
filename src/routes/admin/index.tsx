@@ -1,22 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminContent } from "@/lib/community.functions";
-import { AdminDashboard, AdminLogin } from "@/components/community/admin";
+import { AdminDashboard } from "@/components/community/admin";
 
-export const Route = createFileRoute("/admin")({
-  component: AdminPage,
+export const Route = createFileRoute("/admin/")({
+  component: AdminIndexPage,
   head: () => ({
     meta: [
-      { title: "Administración | Uniendo Barrios · Paipote" },
+      { title: "Panel de Administración | Uniendo Barrios – Paipote" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
 });
 
-function AdminPage() {
+function AdminIndexPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fetchAdmin = useServerFn(getAdminContent);
   const [authState, setAuthState] = useState<"checking" | "signed_out" | "signed_in">("checking");
@@ -52,47 +53,20 @@ function AdminPage() {
     retry: false,
   });
 
-  if (authState === "checking") {
+  useEffect(() => {
+    if (authState === "signed_out" || adminQuery.isError) {
+      void navigate({ to: "/admin/login", replace: true });
+    }
+  }, [authState, adminQuery.isError, navigate]);
+
+  if (authState !== "signed_in" || adminQuery.isPending || !adminQuery.data) {
     return (
       <div className="admin-login">
         <div className="login-card" style={{ textAlign: "center" }}>
           <h1>ADMINISTRACIÓN</h1>
-          <p>Verificando sesión…</p>
+          <p>Verificando acceso privado…</p>
         </div>
       </div>
-    );
-  }
-
-  if (authState === "signed_out") {
-    return (
-      <AdminLogin
-        onSuccess={() => {
-          setAuthState("signed_in");
-          void queryClient.invalidateQueries({ queryKey: ["admin-content"] });
-        }}
-      />
-    );
-  }
-
-  if (adminQuery.isPending) {
-    return (
-      <div className="admin-login">
-        <div className="login-card" style={{ textAlign: "center" }}>
-          <h1>CARGANDO PANEL</h1>
-          <p>Obteniendo contenidos y mensajes de la agrupación…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (adminQuery.isError || !adminQuery.data) {
-    return (
-      <AdminLogin
-        onSuccess={() => {
-          setAuthState("signed_in");
-          void adminQuery.refetch();
-        }}
-      />
     );
   }
 
@@ -106,7 +80,7 @@ function AdminPage() {
       onLogout={async () => {
         await supabase.auth.signOut();
         queryClient.removeQueries({ queryKey: ["admin-content"] });
-        setAuthState("signed_out");
+        void navigate({ to: "/admin/login", replace: true });
       }}
     />
   );

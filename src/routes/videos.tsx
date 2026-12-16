@@ -67,17 +67,18 @@ function Videos() {
             <p>Estamos preparando nuestros videos comunitarios. Vuelve a visitarnos.</p>
           </div>
         )}
-        {site.youtube && (
-          <a
-            className="button-primary"
-            style={{ marginTop: "24px" }}
-            href={site.youtube}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Ir al canal de YouTube
-            <ArrowUpRight size={18} />
-          </a>
+        {site.socials.youtube && (
+          <div style={{ marginTop: "28px" }}>
+            <a
+              className="button-primary"
+              href={site.socials.youtube}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ir al canal de YouTube
+              <ArrowUpRight size={18} />
+            </a>
+          </div>
         )}
       </div>
       {selectedVideo && (

@@ -3,7 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   CalendarDays,
   Check,
   Eye,
@@ -18,6 +21,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   Upload,
   Video,
@@ -35,8 +39,13 @@ import {
   type ContentTable,
   type PublicContent,
 } from "@/lib/community";
-import { adminLogin, deleteContent, saveContent } from "@/lib/community.functions";
-import { VideoPlayer } from "./content";
+import {
+  adminLogin,
+  deleteContent,
+  reorderContent,
+  saveContent,
+} from "@/lib/community.functions";
+import { RichBody, VideoPlayer } from "./content";
 
 export type AdminTab = ContentTable | "messages";
 
@@ -46,10 +55,7 @@ type AdminData = {
   signedUrls: Record<string, string>;
 };
 
-const TAB_META: Record<
-  AdminTab,
-  { label: string; singular: string; description: string }
-> = {
+const TAB_META: Record<AdminTab, { label: string; singular: string; description: string }> = {
   banners: {
     label: "Portada",
     singular: "destacado",
@@ -97,9 +103,10 @@ function fromLocalDateTimeInput(value: string) {
   return d.toISOString();
 }
 
-function sanitizeFileName(name: string) {
+function sanitizeFileName(name: string, overrideExt?: string) {
   const parts = name.split(".");
-  const ext = parts.length > 1 ? (parts.pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") : "jpg";
+  const rawExt = parts.length > 1 ? (parts.pop() ?? "jpg") : "jpg";
+  const ext = (overrideExt ?? rawExt).toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const base = parts
     .join(".")
     .normalize("NFD")
@@ -108,7 +115,63 @@ function sanitizeFileName(name: string) {
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 50);
-  return `${base || "imagen"}.${ext || "jpg"}`;
+  return `${base || "imagen"}.${ext}`;
+}
+
+async function optimizeImageFile(file: File, maxWidth = 1600): Promise<{ blob: Blob; ext: string; contentType: string }> {
+  if (file.type === "image/svg+xml" || file.type === "image/gif") {
+    return {
+      blob: file,
+      ext: file.type === "image/svg+xml" ? "svg" : "gif",
+      contentType: file.type,
+    };
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve({ blob: file, ext: file.type === "image/png" ? "png" : "jpg", contentType: file.type });
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      const keepPng = file.type === "image/png";
+      const outType = keepPng ? "image/webp" : "image/jpeg";
+      const outExt = keepPng ? "webp" : "jpg";
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.size < file.size) {
+            resolve({ blob, ext: outExt, contentType: outType });
+          } else {
+            resolve({
+              blob: file,
+              ext: file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg",
+              contentType: file.type,
+            });
+          }
+        },
+        outType,
+        0.82,
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ blob: file, ext: "jpg", contentType: file.type || "image/jpeg" });
+    };
+
+    img.src = objectUrl;
+  });
 }
 
 function resolvePreviewUrl(path: string, signedUrls: Record<string, string>) {
@@ -151,7 +214,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
       }
       onSuccess();
     } catch {
-      setError("Ocurrió un error al conectar con el servidor. Inténtalo nuevamente.");
+      setError("No pudimos iniciar sesión. Inténtalo nuevamente.");
     } finally {
       setPending(false);
     }
@@ -174,7 +237,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
-              placeholder="Tu usuario administrador"
+              placeholder="Usuario administrador"
               required
             />
           </label>
@@ -314,22 +377,31 @@ function AdminEditor({
     setError(null);
     setUploading(true);
     try {
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      const allowedTypes =
+        table === "collaborators"
+          ? ["image/jpeg", "image/png", "image/webp", "image/svg+xml"]
+          : ["image/jpeg", "image/png", "image/webp", "image/gif"];
       const uploadedPaths: string[] = [];
 
       for (const file of Array.from(files)) {
         if (!allowedTypes.includes(file.type)) {
-          setError("Solo se permiten imágenes JPG, PNG, WebP o GIF.");
+          setError(
+            table === "collaborators"
+              ? "Para logos se permiten archivos PNG, SVG, JPG o WebP."
+              : "Solo se permiten imágenes JPG, PNG, WebP o GIF.",
+          );
           continue;
         }
-        if (file.size > 5 * 1024 * 1024) {
-          setError("Cada imagen debe pesar máximo 5 MB.");
+        if (file.size > 10 * 1024 * 1024) {
+          setError("Cada imagen debe pesar máximo 10 MB antes de optimizar.");
           continue;
         }
-        const path = `${table}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${sanitizeFileName(file.name)}`;
+
+        const optimized = await optimizeImageFile(file, table === "collaborators" ? 800 : 1600);
+        const path = `${table}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${sanitizeFileName(file.name, optimized.ext)}`;
         const { error: uploadError } = await supabase.storage
           .from("community-media")
-          .upload(path, file, { upsert: false, contentType: file.type });
+          .upload(path, optimized.blob, { upsert: false, contentType: optimized.contentType });
 
         if (uploadError) {
           setError(`No pudimos subir ${file.name}: ${uploadError.message}`);
@@ -360,6 +432,20 @@ function AdminEditor({
     }
   }
 
+  function moveGalleryPhoto(index: number, delta: -1 | 1) {
+    setForm((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.gallery.length) return prev;
+      const next = [...prev.gallery];
+      const currentItem = next[index];
+      const swapItem = next[target];
+      if (currentItem === undefined || swapItem === undefined) return prev;
+      next[index] = swapItem;
+      next[target] = currentItem;
+      return { ...prev, gallery: next };
+    });
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -387,7 +473,9 @@ function AdminEditor({
     if (table === "banners") {
       const linkVal = form.link.trim() || "/contacto";
       if (!linkVal.startsWith("/") || linkVal.startsWith("//")) {
-        setError("El enlace del banner debe ser una ruta interna que comience con / (ej. /eventos).");
+        setError(
+          "El enlace del banner debe ser una ruta interna que comience con / (ej. /eventos).",
+        );
         return;
       }
     }
@@ -453,10 +541,23 @@ function AdminEditor({
 
   const coverPreview = resolvePreviewUrl(form.image, signedUrls);
   const ytPreviewId = youtubeId(form.youtube_url);
+  const acceptTypes =
+    table === "collaborators"
+      ? "image/png,image/svg+xml,image/jpeg,image/webp"
+      : "image/jpeg,image/png,image/webp,image/gif";
 
   return (
     <section className="admin-editor">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "18px" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap",
+          marginBottom: "18px",
+        }}
+      >
         <h2>
           {record ? `Editar ${TAB_META[table].singular}` : `Nuevo ${TAB_META[table].singular}`}
         </h2>
@@ -473,6 +574,7 @@ function AdminEditor({
       {showPreview && (
         <div className="admin-preview">
           <span className="detail-category">
+            {form.emoji ? `${form.emoji} ` : ""}
             {form.category || form.label || TAB_META[table].label} ·{" "}
             {form.status === "published" ? "Publicado" : "Borrador"}
           </span>
@@ -484,7 +586,7 @@ function AdminEditor({
             </p>
           )}
           {coverPreview && <img src={coverPreview} alt={form.title || "Vista previa"} />}
-          {form.body && <p>{form.body}</p>}
+          {form.body && <RichBody text={form.body} />}
           {ytPreviewId && (
             <VideoPlayer url={form.youtube_url} title={form.title || "Vista previa de video"} />
           )}
@@ -531,6 +633,15 @@ function AdminEditor({
                   value={form.link}
                   onChange={(e) => setForm((p) => ({ ...p, link: e.target.value }))}
                   placeholder="/eventos"
+                />
+              </label>
+              <label className="field">
+                Emoji (opcional)
+                <input
+                  value={form.emoji}
+                  onChange={(e) => setForm((p) => ({ ...p, emoji: e.target.value }))}
+                  maxLength={20}
+                  placeholder="Ej: 🎭"
                 />
               </label>
             </>
@@ -654,20 +765,26 @@ function AdminEditor({
               <textarea
                 value={form.body}
                 onChange={(e) => setForm((p) => ({ ...p, body: e.target.value }))}
-                placeholder="Escribe los detalles de la publicación…"
+                placeholder="Puedes usar ## Subtítulos, **negrita**, *cursiva* y listas con - elemento"
               />
             </label>
           )}
 
           <div className="field full">
-            <span>{table === "collaborators" ? "Logo" : "Imagen principal"}</span>
+            <span>
+              {table === "collaborators"
+                ? "Logo (PNG, SVG o JPG)"
+                : table === "events"
+                  ? "Afiche o imagen principal (se optimiza al subir)"
+                  : "Imagen principal (se optimiza al subir)"}
+            </span>
             <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
               <label className="button-secondary" style={{ cursor: "pointer" }}>
                 <Upload size={16} />
-                {uploading ? "Subiendo…" : "Subir imagen"}
+                {uploading ? "Optimizando y subiendo…" : "Subir imagen"}
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept={acceptTypes}
                   style={{ display: "none" }}
                   disabled={uploading}
                   onChange={(e) => {
@@ -690,7 +807,7 @@ function AdminEditor({
             {coverPreview && (
               <div className="upload-gallery">
                 <div>
-                  <img src={coverPreview} alt="Imagen principal" />
+                  <img src={coverPreview} alt="Imagen principal" loading="lazy" />
                 </div>
               </div>
             )}
@@ -698,10 +815,10 @@ function AdminEditor({
 
           {(table === "events" || table === "news") && (
             <div className="field full">
-              <span>Galería de fotografías ({form.gallery.length}/10)</span>
+              <span>Galería de fotografías ({form.gallery.length}/10 · reordenable)</span>
               <label className="button-secondary" style={{ width: "fit-content", cursor: "pointer" }}>
                 <Upload size={16} />
-                {uploading ? "Subiendo…" : "Agregar fotos a la galería"}
+                {uploading ? "Optimizando y subiendo…" : "Agregar fotos a la galería"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -721,21 +838,39 @@ function AdminEditor({
                     return (
                       <div key={path + idx}>
                         {url ? (
-                          <img src={url} alt={`Foto ${idx + 1}`} />
+                          <img src={url} alt={`Foto ${idx + 1}`} loading="lazy" />
                         ) : (
                           <div className="admin-thumb" />
                         )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              gallery: p.gallery.filter((_, i) => i !== idx),
-                            }))
-                          }
-                        >
-                          Quitar
-                        </button>
+                        <div className="upload-gallery-controls">
+                          <button
+                            type="button"
+                            aria-label="Mover a la izquierda"
+                            disabled={idx === 0}
+                            onClick={() => moveGalleryPhoto(idx, -1)}
+                          >
+                            <ArrowLeft size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Mover a la derecha"
+                            disabled={idx === form.gallery.length - 1}
+                            onClick={() => moveGalleryPhoto(idx, 1)}
+                          >
+                            <ArrowRight size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((p) => ({
+                                ...p,
+                                gallery: p.gallery.filter((_, i) => i !== idx),
+                              }))
+                            }
+                          >
+                            Quitar
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -776,15 +911,16 @@ function AdminEditor({
               min={0}
               max={9999}
               value={form.sort_order}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))
-              }
+              onChange={(e) => setForm((p) => ({ ...p, sort_order: Number(e.target.value) || 0 }))}
             />
           </label>
 
           {table === "banners" && (
             <>
-              <label className="field field-checkbox" style={{ alignSelf: "end", paddingBottom: "12px" }}>
+              <label
+                className="field field-checkbox"
+                style={{ alignSelf: "end", paddingBottom: "12px" }}
+              >
                 <input
                   type="checkbox"
                   checked={form.active}
@@ -850,10 +986,15 @@ export function AdminDashboard({
   const queryClient = useQueryClient();
   const deleteFn = useServerFn(deleteContent);
   const saveFn = useServerFn(saveContent);
+  const reorderFn = useServerFn(reorderContent);
 
   const [tab, setTab] = useState<AdminTab>("banners");
+  const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [editing, setEditing] = useState<{ mode: "create" } | { mode: "edit"; record: ContentRecord } | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<
+    { mode: "create" } | { mode: "edit"; record: ContentRecord } | null
+  >(null);
   const [localSignedUrls, setLocalSignedUrls] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null,
@@ -864,6 +1005,7 @@ export function AdminDashboard({
   const deleteMutation = useMutation({
     mutationFn: deleteFn,
     onSuccess: () => {
+      setConfirmDeleteId(null);
       setFeedback({ type: "success", text: "Elemento eliminado correctamente." });
       void queryClient.invalidateQueries({ queryKey: ["public-content"] });
       onRefresh();
@@ -872,6 +1014,21 @@ export function AdminDashboard({
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : "No pudimos eliminar el registro.",
+      });
+    },
+  });
+
+  const reorderMutation = useMutation({
+    mutationFn: reorderFn,
+    onSuccess: () => {
+      setFeedback({ type: "success", text: "Orden actualizado." });
+      void queryClient.invalidateQueries({ queryKey: ["public-content"] });
+      onRefresh();
+    },
+    onError: (err) => {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "No pudimos actualizar el orden.",
       });
     },
   });
@@ -933,9 +1090,21 @@ export function AdminDashboard({
     quickToggleMutation.mutate({ data: { table, id: record.id, record: payload } });
   }
 
-  function handleDelete(table: ContentTable | "contact_submissions", id: string, label: string) {
-    if (!window.confirm(`¿Eliminar "${label}"? Esta acción no se puede deshacer.`)) return;
-    deleteMutation.mutate({ data: { table, id } });
+  function handleMove(table: ContentTable, records: ContentRecord[], idx: number, delta: -1 | 1) {
+    const target = idx + delta;
+    if (target < 0 || target >= records.length) return;
+    const reordered = [...records];
+    const current = reordered[idx];
+    const swap = reordered[target];
+    if (!current || !swap) return;
+    reordered[idx] = swap;
+    reordered[target] = current;
+    reorderMutation.mutate({
+      data: {
+        table,
+        items: reordered.map((item, i) => ({ id: item.id, sort_order: i })),
+      },
+    });
   }
 
   const sidebarItems: { id: AdminTab; icon: typeof ImageIcon; count: number }[] = [
@@ -947,7 +1116,21 @@ export function AdminDashboard({
     { id: "messages", icon: Inbox, count: data.messages.length },
   ];
 
-  const currentRecords = tab === "messages" ? [] : data.content[tab];
+  const q = searchQuery.trim().toLowerCase();
+  const allRecords = tab === "messages" ? [] : data.content[tab];
+  const filteredRecords = q
+    ? allRecords.filter((rec) =>
+        `${rec.title} ${rec.category ?? ""} ${rec.label ?? ""} ${rec.body ?? ""} ${rec.location ?? ""}`
+          .toLowerCase()
+          .includes(q),
+      )
+    : allRecords;
+
+  const filteredMessages = q
+    ? data.messages.filter((m) =>
+        `${m.name} ${m.email} ${m.reason} ${m.message}`.toLowerCase().includes(q),
+      )
+    : data.messages;
 
   return (
     <div className={`admin-layout ${sidebarOpen ? "expanded" : ""}`}>
@@ -959,6 +1142,8 @@ export function AdminDashboard({
             className={tab === id ? "selected" : ""}
             onClick={() => {
               setTab(id);
+              setSearchQuery("");
+              setConfirmDeleteId(null);
               setEditing(null);
               setFeedback(null);
               setSidebarOpen(false);
@@ -1053,12 +1238,32 @@ export function AdminDashboard({
           />
         )}
 
+        <div className="admin-search-bar">
+          <Search size={17} />
+          <input
+            type="search"
+            aria-label={`Buscar en ${TAB_META[tab].label}`}
+            placeholder={`Buscar en ${TAB_META[tab].label.toLowerCase()}…`}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery("")}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
         {tab === "messages" ? (
           <div className="admin-list">
-            {data.messages.length === 0 ? (
-              <div className="empty-note">Todavía no hay mensajes en la bandeja de entrada.</div>
+            {filteredMessages.length === 0 ? (
+              <div className="empty-note">
+                {searchQuery
+                  ? "No encontramos mensajes con esa búsqueda."
+                  : "Todavía no hay mensajes en la bandeja de entrada."}
+              </div>
             ) : (
-              data.messages.map((msg) => (
+              filteredMessages.map((msg) => (
                 <article key={msg.id} className="admin-row admin-message">
                   <div>
                     <div className="admin-badges" style={{ marginBottom: "6px" }}>
@@ -1077,15 +1282,31 @@ export function AdminDashboard({
                     >
                       <ExternalLink size={16} />
                     </a>
-                    <button
-                      className="danger"
-                      title="Eliminar mensaje"
-                      aria-label={`Eliminar mensaje de ${msg.name}`}
-                      disabled={deleteMutation.isPending}
-                      onClick={() => handleDelete("contact_submissions", msg.id, `mensaje de ${msg.name}`)}
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    {confirmDeleteId === msg.id ? (
+                      <div className="admin-confirm-inline">
+                        <button
+                          className="confirm-yes"
+                          disabled={deleteMutation.isPending}
+                          onClick={() =>
+                            deleteMutation.mutate({
+                              data: { table: "contact_submissions", id: msg.id },
+                            })
+                          }
+                        >
+                          Confirmar
+                        </button>
+                        <button onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
+                      </div>
+                    ) : (
+                      <button
+                        className="danger"
+                        title="Eliminar mensaje"
+                        aria-label={`Eliminar mensaje de ${msg.name}`}
+                        onClick={() => setConfirmDeleteId(msg.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>
                 </article>
               ))
@@ -1093,13 +1314,14 @@ export function AdminDashboard({
           </div>
         ) : (
           <div className="admin-list">
-            {currentRecords.length === 0 ? (
+            {filteredRecords.length === 0 ? (
               <div className="empty-note">
-                Aún no hay elementos en {TAB_META[tab].label.toLowerCase()}. Crea el primero con el
-                botón superior.
+                {searchQuery
+                  ? "No encontramos registros con esa búsqueda."
+                  : `Aún no hay elementos en ${TAB_META[tab].label.toLowerCase()}. Crea el primero con el botón superior.`}
               </div>
             ) : (
-              currentRecords.map((rec) => {
+              filteredRecords.map((rec, idx) => {
                 const thumb = resolvePreviewUrl(rec.image, mergedSignedUrls);
                 const publicPath =
                   rec.status === "published" && rec.slug
@@ -1113,15 +1335,18 @@ export function AdminDashboard({
                 return (
                   <article key={rec.id} className="admin-row">
                     <div className="admin-row-main">
-                      {thumb && <img src={thumb} alt="" className="admin-thumb" />}
+                      {thumb && <img src={thumb} alt="" className="admin-thumb" loading="lazy" />}
                       <div style={{ minWidth: 0 }}>
-                        <h3>{rec.title}</h3>
+                        <h3>
+                          {rec.emoji ? `${rec.emoji} ` : ""}
+                          {rec.title}
+                        </h3>
                         <p>
                           {tab === "events" &&
                             `${rec.event_date ? dateLabel(rec.event_date) : ""} ${rec.event_time ? `· ${rec.event_time} h` : ""} · ${rec.location || "Paipote"}`}
                           {tab === "banners" && (rec.label || rec.body?.slice(0, 90) || "")}
                           {tab === "news" &&
-                            `${rec.category || "Comunidad"} · ${dateLabel(rec.publish_at)}`}
+                            `${rec.category || "Comunidad"} · ${dateLabel(rec.publish_at)}${rec.gallery?.length ? ` · ${rec.gallery.length} fotos` : ""}`}
                           {tab === "videos" && (rec.youtube_url || "Sin enlace de YouTube")}
                           {tab === "collaborators" && (rec.category || "Aliado comunitario")}
                         </p>
@@ -1140,10 +1365,28 @@ export function AdminDashboard({
                     </div>
 
                     <div className="admin-row-actions">
+                      {!searchQuery && allRecords.length > 1 && (
+                        <>
+                          <button
+                            title="Subir orden"
+                            aria-label={`Subir ${rec.title}`}
+                            disabled={idx === 0 || reorderMutation.isPending}
+                            onClick={() => handleMove(tab, allRecords, idx, -1)}
+                          >
+                            <ArrowUp size={15} />
+                          </button>
+                          <button
+                            title="Bajar orden"
+                            aria-label={`Bajar ${rec.title}`}
+                            disabled={idx === allRecords.length - 1 || reorderMutation.isPending}
+                            onClick={() => handleMove(tab, allRecords, idx, 1)}
+                          >
+                            <ArrowDown size={15} />
+                          </button>
+                        </>
+                      )}
                       <button
-                        title={
-                          rec.status === "published" ? "Pasar a borrador" : "Publicar ahora"
-                        }
+                        title={rec.status === "published" ? "Pasar a borrador" : "Publicar ahora"}
                         aria-label={
                           rec.status === "published"
                             ? `Pasar ${rec.title} a borrador`
@@ -1170,21 +1413,36 @@ export function AdminDashboard({
                         aria-label={`Editar ${rec.title}`}
                         onClick={() => {
                           setFeedback(null);
+                          setConfirmDeleteId(null);
                           setEditing({ mode: "edit", record: rec });
                           window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                       >
                         <Pencil size={16} />
                       </button>
-                      <button
-                        className="danger"
-                        title="Eliminar"
-                        aria-label={`Eliminar ${rec.title}`}
-                        disabled={deleteMutation.isPending}
-                        onClick={() => handleDelete(tab, rec.id, rec.title)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {confirmDeleteId === rec.id ? (
+                        <div className="admin-confirm-inline">
+                          <button
+                            className="confirm-yes"
+                            disabled={deleteMutation.isPending}
+                            onClick={() =>
+                              deleteMutation.mutate({ data: { table: tab, id: rec.id } })
+                            }
+                          >
+                            Confirmar
+                          </button>
+                          <button onClick={() => setConfirmDeleteId(null)}>Cancelar</button>
+                        </div>
+                      ) : (
+                        <button
+                          className="danger"
+                          title="Eliminar"
+                          aria-label={`Eliminar ${rec.title}`}
+                          onClick={() => setConfirmDeleteId(rec.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   </article>
                 );

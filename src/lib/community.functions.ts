@@ -9,10 +9,45 @@ import {
   type PublicContent,
 } from "./community";
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 5;
+const failedLoginLog = new Map<string, number[]>();
+
+async function getLoginAttemptKey(username: string) {
+  let ip = "unknown";
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const req = getRequest();
+    ip =
+      req?.headers.get("cf-connecting-ip") ??
+      req?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      "unknown";
+  } catch {
+    // Fallback if request context unavailable
+  }
+  return `${ip}:${username.toLowerCase()}`;
+}
+
+function isRateLimited(key: string) {
+  const now = Date.now();
+  const recent = (failedLoginLog.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (recent.length > 0) {
+    failedLoginLog.set(key, recent);
+  } else {
+    failedLoginLog.delete(key);
+  }
+  return recent.length >= LOGIN_MAX_ATTEMPTS;
+}
+
+function recordFailedLogin(key: string) {
+  const now = Date.now();
+  const recent = (failedLoginLog.get(key) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  recent.push(now);
+  failedLoginLog.set(key, recent);
+}
+
 function isExternalOrAssetUrl(path: string) {
-  return (
-    path.startsWith("/__l5e/") || path.startsWith("http://") || path.startsWith("https://")
-  );
+  return path.startsWith("/__l5e/") || path.startsWith("http://") || path.startsWith("https://");
 }
 
 export const getPublicContent = createServerFn({ method: "GET" }).handler(async () => {
@@ -99,10 +134,22 @@ export const adminLogin = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const failure = {
-      ok: false as const,
-      message: "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
+    const attemptKey = await getLoginAttemptKey(data.username);
+    if (isRateLimited(attemptKey)) {
+      return {
+        ok: false as const,
+        message: "Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.",
+      };
+    }
+
+    const fail = () => {
+      recordFailedLogin(attemptKey);
+      return {
+        ok: false as const,
+        message: "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
+      };
     };
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { publicClient } = await import("./community.server");
 
@@ -129,7 +176,7 @@ export const adminLogin = createServerFn({ method: "POST" })
       const b = new Uint8Array(expected);
       let diff = 0;
       for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-      if (diff !== 0) return failure;
+      if (diff !== 0) return fail();
 
       const email = `${data.username.toLowerCase().replace(/[^a-z0-9_]/g, "")}@admin.uniendobarrios.cl`;
       const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
@@ -137,25 +184,25 @@ export const adminLogin = createServerFn({ method: "POST" })
         password: process.env["ADMIN_PASSWORD"],
         email_confirm: true,
       });
-      if (error || !created.user) return failure;
+      if (error || !created.user) return fail();
 
       const id = created.user.id;
       const p = await supabaseAdmin.from("profiles").insert({ id, username: data.username });
       const r = await supabaseAdmin.from("user_roles").insert({ user_id: id, role: "admin" });
-      if (p.error || r.error) return failure;
+      if (p.error || r.error) return fail();
       profile = { id };
     }
 
-    if (!profile) return failure;
+    if (!profile) return fail();
 
     const { data: user } = await supabaseAdmin.auth.admin.getUserById(profile.id);
-    if (!user.user?.email) return failure;
+    if (!user.user?.email) return fail();
 
     const { data: auth, error } = await publicClient().auth.signInWithPassword({
       email: user.user.email,
       password: data.password,
     });
-    if (error || !auth.session) return failure;
+    if (error || !auth.session) return fail();
 
     const { data: role } = await supabaseAdmin
       .from("user_roles")
@@ -163,7 +210,9 @@ export const adminLogin = createServerFn({ method: "POST" })
       .eq("user_id", profile.id)
       .eq("role", "admin")
       .maybeSingle();
-    if (!role) return failure;
+    if (!role) return fail();
+
+    failedLoginLog.delete(attemptKey);
 
     return {
       ok: true as const,
@@ -345,11 +394,42 @@ export const saveContent = createServerFn({ method: "POST" })
     }
 
     const result = data.id
-      ? await context.supabase.from(data.table).update(row as never).eq("id", data.id)
+      ? await context.supabase
+          .from(data.table)
+          .update(row as never)
+          .eq("id", data.id)
       : await context.supabase.from(data.table).insert(row as never);
 
     if (result.error) {
       throw new Error("No pudimos guardar. Revisa los campos y el enlace único.");
+    }
+    return { ok: true };
+  });
+
+export const reorderContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      table: z.enum(tables),
+      items: z
+        .array(z.object({ id: z.uuid(), sort_order: z.number().int().min(0).max(9999) }))
+        .min(1)
+        .max(100),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { data: allowed } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!allowed) throw new Error("Acceso restringido.");
+
+    for (const item of data.items) {
+      const { error } = await context.supabase
+        .from(data.table)
+        .update({ sort_order: item.sort_order } as never)
+        .eq("id", item.id);
+      if (error) throw new Error("No pudimos actualizar el orden.");
     }
     return { ok: true };
   });

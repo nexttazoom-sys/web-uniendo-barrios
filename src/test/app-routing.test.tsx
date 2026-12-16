@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   bannerIsActive,
   contactSchema,
+  pageHead,
   site,
   slugify,
   whatsappUrl,
@@ -18,7 +19,7 @@ describe("App routing", () => {
   const createTestRouter = () =>
     createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-  it("matches all public routes and /admin instead of falling back to not found", () => {
+  it("matches all public routes, /admin, and /admin/login", () => {
     const router = createTestRouter();
     const paths = [
       "/",
@@ -31,6 +32,7 @@ describe("App routing", () => {
       "/colaboradores",
       "/contacto",
       "/admin",
+      "/admin/login",
     ];
 
     for (const path of paths) {
@@ -39,7 +41,7 @@ describe("App routing", () => {
     }
   });
 
-  it("renders event and news detail pages directly under root without a blocking parent list route", () => {
+  it("renders event, news detail, and admin login pages directly under root", () => {
     const router = createTestRouter();
 
     const eventMatches = router.matchRoutes("/eventos/rescatando-la-memoria-de-paipote");
@@ -47,6 +49,9 @@ describe("App routing", () => {
 
     const newsMatches = router.matchRoutes("/noticias/un-encuentro-con-la-memoria");
     expect(newsMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/noticias/$slug"]);
+
+    const loginMatches = router.matchRoutes("/admin/login");
+    expect(loginMatches.map((m) => m.routeId)).toEqual([rootRouteId, "/admin/login"]);
   });
 });
 
@@ -57,6 +62,20 @@ describe("Community helpers", () => {
     expect(whatsappUrl("Hola Uniendo Barrios")).toBe(
       "https://wa.me/56951409184?text=Hola%20Uniendo%20Barrios",
     );
+  });
+
+  it("builds local SEO and Open Graph metadata with default or custom image", () => {
+    const defaultHead = pageHead("Inicio", "Descripción");
+    const ogImage = defaultHead.meta.find(
+      (m) => "property" in m && m.property === "og:image",
+    ) as { content?: string } | undefined;
+    expect(ogImage?.content).toContain("https://uniendobarrios.cl/");
+
+    const customHead = pageHead("Noticia", "Extracto", "https://cdn.example.com/foto.jpg");
+    const customOg = customHead.meta.find(
+      (m) => "property" in m && m.property === "og:image",
+    ) as { content?: string } | undefined;
+    expect(customOg?.content).toBe("https://cdn.example.com/foto.jpg");
   });
 
   it("parses valid YouTube URLs and rejects invalid ones", () => {

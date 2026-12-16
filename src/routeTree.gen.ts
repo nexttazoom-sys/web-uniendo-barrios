@@ -10,11 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ColaboradoresRouteImport } from './routes/colaboradores'
 import { Route as ContactoRouteImport } from './routes/contacto'
 import { Route as HistoriaRouteImport } from './routes/historia'
 import { Route as VideosRouteImport } from './routes/videos'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as EventosIndexRouteImport } from './routes/eventos/index'
 import { Route as EventosSlugRouteImport } from './routes/eventos/$slug'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias/index'
@@ -23,11 +24,6 @@ import { Route as NoticiasSlugRouteImport } from './routes/noticias/$slug'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ColaboradoresRoute = ColaboradoresRouteImport.update({
@@ -48,6 +44,16 @@ const HistoriaRoute = HistoriaRouteImport.update({
 const VideosRoute = VideosRouteImport.update({
   id: '/videos',
   path: '/videos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventosIndexRoute = EventosIndexRouteImport.update({
@@ -73,38 +79,41 @@ const NoticiasSlugRoute = NoticiasSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/eventos/': typeof EventosIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
+  '/admin': typeof AdminIndexRoute
   '/eventos': typeof EventosIndexRoute
   '/noticias': typeof NoticiasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
   '/historia': typeof HistoriaRoute
   '/videos': typeof VideosRoute
+  '/admin/login': typeof AdminLoginRoute
   '/eventos/$slug': typeof EventosSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/eventos/': typeof EventosIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
@@ -112,50 +121,54 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
     | '/colaboradores'
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
+    | '/admin/'
     | '/eventos/'
     | '/noticias/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/colaboradores'
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
+    | '/admin'
     | '/eventos'
     | '/noticias'
   id:
     | '__root__'
     | '/'
-    | '/admin'
     | '/colaboradores'
     | '/contacto'
     | '/historia'
     | '/videos'
+    | '/admin/login'
     | '/eventos/$slug'
     | '/noticias/$slug'
+    | '/admin/'
     | '/eventos/'
     | '/noticias/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
   ColaboradoresRoute: typeof ColaboradoresRoute
   ContactoRoute: typeof ContactoRoute
   HistoriaRoute: typeof HistoriaRoute
   VideosRoute: typeof VideosRoute
+  AdminLoginRoute: typeof AdminLoginRoute
   EventosSlugRoute: typeof EventosSlugRoute
   NoticiasSlugRoute: typeof NoticiasSlugRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   EventosIndexRoute: typeof EventosIndexRoute
   NoticiasIndexRoute: typeof NoticiasIndexRoute
 }
@@ -167,13 +180,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/colaboradores': {
@@ -202,6 +208,20 @@ declare module '@tanstack/react-router' {
       path: '/videos'
       fullPath: '/videos'
       preLoaderRoute: typeof VideosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/eventos/': {
@@ -237,13 +257,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
   ColaboradoresRoute: ColaboradoresRoute,
   ContactoRoute: ContactoRoute,
   HistoriaRoute: HistoriaRoute,
   VideosRoute: VideosRoute,
+  AdminLoginRoute: AdminLoginRoute,
   EventosSlugRoute: EventosSlugRoute,
   NoticiasSlugRoute: NoticiasSlugRoute,
+  AdminIndexRoute: AdminIndexRoute,
   EventosIndexRoute: EventosIndexRoute,
   NoticiasIndexRoute: NoticiasIndexRoute,
 }

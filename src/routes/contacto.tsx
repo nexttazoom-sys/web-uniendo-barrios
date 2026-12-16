@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Mail, MapPin, ArrowUpRight, MessageCircle } from "lucide-react";
+import { Mail, MapPin, ArrowUpRight, Instagram, Facebook, Youtube } from "lucide-react";
 import { pageHead, site, contactSchema, whatsappUrl } from "@/lib/community";
 import { submitContact } from "@/lib/community.functions";
-import { PageIntro, ContactButton } from "@/components/community/site";
+import { PageIntro, ContactButton, WhatsAppIcon } from "@/components/community/site";
 
 export const Route = createFileRoute("/contacto")({
   component: Contact,
@@ -20,7 +20,9 @@ function Contact() {
   const submit = useServerFn(submitContact);
   const mutation = useMutation({ mutationFn: submit });
   const [validationError, setValidationError] = useState<string | null>(null);
-  const directWhatsapp = whatsappUrl("Hola, les escribo desde la página de contacto de Uniendo Barrios.");
+  const directWhatsapp = whatsappUrl(
+    "Hola, les escribo desde la página de contacto de Uniendo Barrios.",
+  );
 
   return (
     <>
@@ -38,12 +40,12 @@ function Contact() {
             el formulario y construyamos algo juntos.
           </p>
           <ContactButton
-            label="Escribir por WhatsApp"
+            size="lg"
             message="Hola, les escribo desde la web de Uniendo Barrios."
           />
           {directWhatsapp && (
             <a href={directWhatsapp} target="_blank" rel="noopener noreferrer">
-              <MessageCircle size={18} />
+              <WhatsAppIcon size={18} />
               WhatsApp: {site.whatsappDisplay}
             </a>
           )}
@@ -59,6 +61,38 @@ function Contact() {
             <MapPin size={18} />
             Paipote, Atacama, Chile
           </a>
+          <div className="contact-socials">
+            <span>REDES SOCIALES</span>
+            <div className="social-links dark">
+              <a
+                href={site.socials.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+              >
+                <Instagram size={18} />
+                Instagram
+              </a>
+              <a
+                href={site.socials.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+              >
+                <Facebook size={18} />
+                Facebook
+              </a>
+              <a
+                href={site.socials.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="YouTube"
+              >
+                <Youtube size={18} />
+                YouTube
+              </a>
+            </div>
+          </div>
           <iframe
             title="Mapa de Paipote"
             src="https://maps.google.com/maps?q=Paipote,Atacama,Chile&output=embed"
@@ -163,8 +197,8 @@ function Contact() {
               )}
               {(mutation.isError || mutation.data?.ok === false) && (
                 <p className="form-status form-error" role="alert">
-                  No pudimos guardar tu mensaje. Inténtalo nuevamente o escríbenos por WhatsApp o
-                  correo.
+                  No pudimos guardar tu mensaje. Inténtalo nuevamente o escríbenos por Contacto
+                  Directo o correo.
                 </p>
               )}
             </form>

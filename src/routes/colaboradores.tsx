@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowUpRight } from "lucide-react";
 import { contentQuery } from "@/lib/content-query";
 import { pageHead } from "@/lib/community";
-import { PageIntro, FinalCTA } from "@/components/community/site";
+import { PageIntro, FinalCTA, ContactButton, Eyebrow, Reveal } from "@/components/community/site";
 
 export const Route = createFileRoute("/colaboradores")({
   loader: ({ context }) => context.queryClient.ensureQueryData(contentQuery),
@@ -48,6 +49,28 @@ function Collaborators() {
             </article>
           ))}
         </div>
+
+        <Reveal>
+          <section className="join-collaborator-card">
+            <div>
+              <Eyebrow>SÚMATE A UNIENDO BARRIOS</Eyebrow>
+              <h2>
+                ¿QUIERES SER PARTE DE <em>NUESTROS ALIADOS?</em>
+              </h2>
+              <p>
+                Invitamos a agrupaciones vecinales, clubes deportivos, organizaciones culturales y
+                auspiciadores de Atacama a colaborar para llevar más cultura y alegría a Paipote.
+              </p>
+            </div>
+            <div className="hero-buttons" style={{ marginTop: 0 }}>
+              <ContactButton message="Hola, nos gustaría sumarnos como agrupación o auspiciador de Uniendo Barrios." />
+              <Link to="/contacto" className="button-secondary">
+                Escribir por formulario
+                <ArrowUpRight size={18} />
+              </Link>
+            </div>
+          </section>
+        </Reveal>
       </div>
       <FinalCTA />
     </>
