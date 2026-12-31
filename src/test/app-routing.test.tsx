@@ -99,7 +99,8 @@ describe("Independent site config & assets", () => {
 describe("Community helpers & hybrid CMS", () => {
   it("loads seeded public content cleanly without any database configured", async () => {
     const seed = createSeedStore();
-    expect(seed.content.banners.length).toBeGreaterThanOrEqual(3);
+    expect(seed.content.banners.length).toBeGreaterThanOrEqual(2);
+    expect(seed.content.banners.some((b) => b.title.includes("Cursos y Talleres 2027"))).toBe(false);
     expect(seed.content.events.length).toBeGreaterThanOrEqual(1);
     expect(seed.content.collaborators.length).toBeGreaterThanOrEqual(2);
 

@@ -18,17 +18,6 @@ SELECT * FROM (
       0
     ),
     (
-      'Inscripciones abiertas: Cursos y Talleres 2027',
-      'APRENDEMOS EN COMUNIDAD',
-      'Nuevas oportunidades para crear, aprender y compartir en música, danza, arte, teatro y deporte en Paipote.',
-      '/eventos',
-      '🎭',
-      '/images/og-banner.jpg',
-      'published',
-      '2026-01-01T12:00:00Z'::timestamptz,
-      1
-    ),
-    (
       'Oferta de temporada',
       'SÚMATE A UNIENDO BARRIOS',
       'Promociones especiales para familias y grupos en nuestros talleres comunitarios. ¡Cupos limitados!',
@@ -37,7 +26,7 @@ SELECT * FROM (
       '/images/og-banner.jpg',
       'published',
       '2026-01-01T12:00:00Z'::timestamptz,
-      2
+      1
     )
 ) AS v(title, label, body, link, emoji, image, status, publish_at, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.banners);

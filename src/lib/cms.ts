@@ -11,7 +11,8 @@ import {
 } from "./community";
 import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
 
-const LOCAL_STORE_KEY = "ub_cms_store_v1";
+const LOCAL_STORE_KEY = "ub_cms_store_v2";
+const LEGACY_STORE_KEY = "ub_cms_store_v1";
 const LOCAL_SESSION_KEY = "ub_admin_session_v1";
 const LOGIN_ATTEMPTS_KEY = "ub_login_attempts_v1";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -96,22 +97,6 @@ export function createSeedStore(): LocalStore {
           created_at: created,
         },
         {
-          id: "00000000-0000-4000-8000-000000000102",
-          title: "Inscripciones abiertas: Cursos y Talleres 2027",
-          label: "APRENDEMOS EN COMUNIDAD",
-          body: "Nuevas oportunidades para crear, aprender y compartir en música, danza, arte, teatro y deporte en Paipote.",
-          link: "/eventos",
-          emoji: "🎭",
-          image: SITE_CONFIG.defaultBanner,
-          sort_order: 1,
-          active: true,
-          starts_at: null,
-          ends_at: null,
-          status: "published",
-          publish_at: created,
-          created_at: created,
-        },
-        {
           id: "00000000-0000-4000-8000-000000000103",
           title: "Oferta de temporada",
           label: "SÚMATE A UNIENDO BARRIOS",
@@ -119,7 +104,7 @@ export function createSeedStore(): LocalStore {
           link: "/contacto",
           emoji: "🎁",
           image: SITE_CONFIG.defaultBanner,
-          sort_order: 2,
+          sort_order: 1,
           active: true,
           starts_at: null,
           ends_at: null,
@@ -195,11 +180,10 @@ function readLocalStore(): LocalStore {
   const storage = getStorage();
   if (!storage) return createSeedStore();
   try {
+    storage.removeItem(LEGACY_STORE_KEY);
     const raw = storage.getItem(LOCAL_STORE_KEY);
     if (!raw) {
-      const seed = createSeedStore();
-      storage.setItem(LOCAL_STORE_KEY, JSON.stringify(seed));
-      return seed;
+      return createSeedStore();
     }
     const parsed = JSON.parse(raw) as Partial<LocalStore>;
     const seed = createSeedStore();
