@@ -1,0 +1,93 @@
+name: Compilar para Hosting (rama hosting + ZIP)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-hosting
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish-hosting:
+    name: Compilar dist y publicar en rama hosting
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código fuente (main)
+        uses: actions/checkout@v4
+
+      - name: Configurar Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+
+      - name: Compilar sitio para producción (dist/)
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/' }}
+          VITE_ADMIN_USER_HASH: ${{ vars.VITE_ADMIN_USER_HASH }}
+          VITE_ADMIN_PASS_HASH: ${{ vars.VITE_ADMIN_PASS_HASH }}
+        run: bun run build
+
+      - name: Verificar archivos críticos en dist/
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+          test -f dist/images/logo-uniendo-barrios.jpg
+          test -f dist/images/afiche-paipote.jpg
+          ls -la dist
+
+      - name: Empaquetar ZIP listo para cPanel (public_html)
+        run: |
+          (cd dist && zip -r ../uniendobarrios-hosting-listo.zip . -x "*.DS_Store")
+          unzip -l uniendobarrios-hosting-listo.zip
+
+      - name: Publicar archivos compilados en rama hosting
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          TMP_DIR=$(mktemp -d)
+          if git ls-remote --exit-code --heads origin hosting >/dev/null 2>&1; then
+            git clone --branch hosting --single-branch "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "$TMP_DIR"
+            find "$TMP_DIR" -mindepth 1 -maxdepth 1 ! -name ".git" -exec rm -rf {} +
+          else
+            git init -b hosting "$TMP_DIR"
+            git -C "$TMP_DIR" remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          fi
+
+          cp -a dist/. "$TMP_DIR"/
+          cd "$TMP_DIR"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Sin cambios nuevos en dist/ para la rama hosting."
+          else
+            git commit -m "build(hosting): publicar dist compilado desde ${{ github.sha }}"
+            git push origin hosting
+          fi
+
+      - name: Publicar ZIP descargable en Release hosting-actual
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NOTES="Compilación lista para subir directo a cPanel (public_html) sin compilar. Incluye index.html, .htaccess, assets/ e images/. Generado automáticamente desde el commit ${SHORT_SHA}."
+          if gh release view hosting-actual >/dev/null 2>&1; then
+            gh release upload hosting-actual uniendobarrios-hosting-listo.zip --clobber
+            gh release edit hosting-actual --notes "$NOTES"
+          else
+            gh release create hosting-actual uniendobarrios-hosting-listo.zip \
+              --target main \
+              --title "Sitio compilado listo para Hosting (cPanel)" \
+              --notes "$NOTES"
+          fi

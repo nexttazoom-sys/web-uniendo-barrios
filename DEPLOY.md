@@ -44,6 +44,13 @@ Esta guía explica paso a paso cómo compilar y publicar el sitio web de la **Ag
 
 ## 3. Opción A: Hosting compartido (cPanel / Apache)
 
+### Forma rápida sin compilar (descarga directa desde GitHub)
+Cada vez que se actualiza la rama `main`, GitHub compila automáticamente el sitio:
+1. Descarga **`uniendobarrios-hosting-listo.zip`** desde la sección **Releases (`hosting-actual`)** de GitHub (o los archivos ya compilados desde la rama **`hosting`**).
+2. Entra a **cPanel → Administrador de archivos → `public_html/`**.
+3. Sube `uniendobarrios-hosting-listo.zip`, haz clic derecho → **Extraer (Extract)** en `public_html/` y luego borra el `.zip`.
+
+### Forma manual desde tu computador (`dist/`)
 1. Entra a tu **cPanel → Administrador de archivos** (o conéctate por FTP/SFTP con FileZilla).
 2. Abre la carpeta pública del dominio (normalmente `public_html/`).
 3. En cPanel, arriba a la derecha haz clic en **Configuración** y marca **"Mostrar archivos ocultos (dotfiles)"** para ver el archivo `.htaccess`.
