@@ -180,13 +180,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
-            <Link
-              to={isLoggedIn ? "/admin" : "/login"}
-              className={`nav-login-link ${path === "/login" ? "active" : ""}`}
-            >
-              {isLoggedIn ? <ShieldCheck size={15} /> : <LogIn size={15} />}
-              <span>{isLoggedIn ? "Panel Admin" : "Login"}</span>
-            </Link>
           </nav>
           <div className="header-actions">
             <ContactButton compact />
@@ -208,14 +201,6 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 <ArrowUpRight size={18} />
               </Link>
             ))}
-            <Link
-              to={isLoggedIn ? "/admin" : "/login"}
-              className="mobile-login-link"
-              onClick={() => setOpen(false)}
-            >
-              {isLoggedIn ? "Panel Admin" : "Login"}
-              {isLoggedIn ? <ShieldCheck size={18} /> : <LogIn size={18} />}
-            </Link>
           </nav>
         )}
       </header>
@@ -264,9 +249,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </div>
           <div>
             <h3>SECCIONES</h3>
-            {nav.map(([name, to]) => (
-              <Link key={to} to={to === "/login" && isLoggedIn ? "/admin" : to}>
-                {to === "/login" && isLoggedIn ? "Panel Admin" : name}
+            {primaryNav.map(([name, to]) => (
+              <Link key={to} to={to}>
+                {name}
               </Link>
             ))}
           </div>
@@ -300,9 +285,22 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <span>
             © {new Date().getUTCFullYear()} {site.name}.
           </span>
-          <span>
-            Hecho con cariño, desde Paipote, Atacama. <span className="yellow-star">✳</span>
-          </span>
+          <div className="footer-bottom-right">
+            <span>
+              Hecho con cariño, desde Paipote, Atacama. <span className="yellow-star">✳</span>
+            </span>
+            <Link
+              to={isLoggedIn ? "/admin" : "/login"}
+              className="footer-admin-link"
+              aria-label={
+                isLoggedIn ? "Ir al Panel de Administración" : "Login para administrar la página"
+              }
+              title={isLoggedIn ? "Panel de Administración" : "Administrar sitio"}
+            >
+              {isLoggedIn ? <ShieldCheck size={15} /> : <LogIn size={15} />}
+              <span>{isLoggedIn ? "Panel Admin" : "Login"}</span>
+            </Link>
+          </div>
         </div>
       </footer>
       <ContactButton floating />

@@ -3033,6 +3033,32 @@ h2 {
   color: var(--primary);
 }
 
+.footer-bottom-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.footer-admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.footer-admin-link:hover {
+  border-color: var(--primary);
+  color: var(--ink);
+  background: var(--primary);
+}
+
 .partner-item {
   display: inline-flex;
   align-items: center;
