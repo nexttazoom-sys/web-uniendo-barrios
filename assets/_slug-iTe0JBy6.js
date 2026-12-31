@@ -1,1 +1,0 @@
-import{t as e}from"./vendor-react-VZnIVrcg.js";import{t}from"./content-m05ZROtW.js";import{r as n}from"./index-DQ28WWvc.js";var r=e();function i(){return(0,r.jsx)(t,{...n.useLoaderData(),type:`events`})}export{i as component};
