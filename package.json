@@ -13,7 +13,9 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "create-admin": "node scripts/create-admin.mjs"
+    "create-admin": "node scripts/create-admin.mjs",
+    "deploy": "vite build && node scripts/deploy-ftp.mjs",
+    "deploy:only": "node scripts/deploy-ftp.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -76,6 +78,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "basic-ftp": "^6.2.8",
     "eslint": "^9.32.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",
