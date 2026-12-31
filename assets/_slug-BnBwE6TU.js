@@ -1,0 +1,1 @@
+import{t as e}from"./vendor-react-VZnIVrcg.js";var t=e(),n=()=>(0,t.jsxs)(`div`,{className:`container page-intro`,children:[(0,t.jsx)(`h1`,{children:`ENCUENTRO NO ENCONTRADO`}),(0,t.jsx)(`p`,{children:`Este encuentro no está publicado.`})]});export{n as notFoundComponent};
