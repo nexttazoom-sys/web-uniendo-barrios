@@ -8,13 +8,11 @@ import {
   Pause,
   Play,
   MapPin,
-  CalendarDays,
-  Clock3,
   Heart,
   Music2,
 } from "lucide-react";
 import { contentQuery } from "@/lib/content-query";
-import { bannerIsActive, dateLabel, pageHead, site } from "@/lib/community";
+import { bannerIsActive, pageHead, site } from "@/lib/community";
 import { ContactButton, Eyebrow, SectionHeading, FinalCTA, Reveal } from "@/components/community/site";
 import { RecordCard } from "@/components/community/content";
 
@@ -129,16 +127,6 @@ function Home() {
                 <span>
                   <MapPin size={15} />
                   {featuredEvent?.location || "Centro Comunitario"}
-                </span>
-                <span>
-                  <CalendarDays size={15} />
-                  {featuredEvent?.event_date
-                    ? dateLabel(featuredEvent.event_date)
-                    : "Lunes 28 de diciembre de 2026"}
-                </span>
-                <span>
-                  <Clock3 size={15} />
-                  {featuredEvent?.event_time ? `${featuredEvent.event_time} horas` : "19 horas"}
                 </span>
               </div>
             )}
