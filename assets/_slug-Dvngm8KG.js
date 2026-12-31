@@ -1,0 +1,1 @@
+import{t as e}from"./vendor-react-VZnIVrcg.js";import{t}from"./content-CP1HOOfu.js";import{r as n}from"./index-CFs_L3S5.js";var r=e();function i(){return(0,r.jsx)(t,{...n.useLoaderData(),type:`events`})}export{i as component};
