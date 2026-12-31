@@ -24,7 +24,7 @@ export const SITE_CONFIG = {
   whatsappDisplay: "+56 9 5140 9184",
   logo: assetPath("/images/logo-uniendo-barrios.jpg"),
   defaultAfiche: assetPath("/images/afiche-paipote.jpg"),
-  defaultBanner: assetPath("/images/og-banner.jpg"),
+  defaultBanner: assetPath("/images/og-social.jpg"),
   favicon: assetPath("/favicon.png"),
   socials: {
     instagram: "https://www.instagram.com/uniendobarriospaipote/",

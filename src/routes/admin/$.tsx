@@ -20,10 +20,10 @@ function AdminPrivateRedirect() {
     hasActiveAdminSession()
       .then((session) => {
         if (!mounted) return;
-        void navigate({ to: session ? "/admin" : "/admin/login", replace: true });
+        void navigate({ to: session ? "/admin" : "/login", replace: true });
       })
       .catch(() => {
-        if (mounted) void navigate({ to: "/admin/login", replace: true });
+        if (mounted) void navigate({ to: "/login", replace: true });
       });
     return () => {
       mounted = false;

@@ -3,8 +3,6 @@ import { useState, useEffect, type ReactNode } from "react";
 import {
   ArrowUpRight,
   CalendarDays,
-  MapPin,
-  Clock3,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -14,8 +12,10 @@ import {
   Share2,
   Camera,
   Facebook,
+  ExternalLink,
+  Youtube,
 } from "lucide-react";
-import { type ContentRecord, dateLabel, site, youtubeId } from "@/lib/community";
+import { type ContentRecord, dateLabel, site, youtubeId, youtubeWatchUrl } from "@/lib/community";
 import { ContactButton, WhatsAppIcon } from "./site";
 
 function renderInlineFormatting(text: string): ReactNode[] {
@@ -87,15 +87,109 @@ export function RichBody({ text }: { text?: string | undefined }) {
   return <div className="rich-body">{blocks}</div>;
 }
 
+export function VideoPlayer({ url, title }: { url: string; title: string }) {
+  const [failed, setFailed] = useState(false);
+  const id = youtubeId(url);
+  const watchUrl = youtubeWatchUrl(url);
+
+  if (!id || failed) {
+    return (
+      <div className="video-fallback" role="region" aria-label={`Video: ${title}`}>
+        <Youtube size={34} />
+        <p>
+          {id
+            ? "No pudimos cargar el reproductor integrado en este navegador."
+            : "El enlace de video no está disponible para reproducción integrada."}
+        </p>
+        {watchUrl && (
+          <a
+            href={watchUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="button-secondary"
+          >
+            Ver video en YouTube
+            <ExternalLink size={16} />
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="video-embed-box">
+      <iframe
+        className="youtube-player"
+        src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
+        title={title}
+        loading="lazy"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+        onError={() => setFailed(true)}
+      />
+      {watchUrl && (
+        <a
+          className="video-external-link"
+          href={watchUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Youtube size={15} />
+          ¿No carga el video? Ábrelo directamente en YouTube
+          <ExternalLink size={14} />
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function RecordCard({
   record,
   type,
 }: {
   record: ContentRecord;
-  type: "events" | "news";
+  type: "news" | "entrepreneurs";
 }) {
+  const route = type === "entrepreneurs" ? "/emprendedores/$slug" : "/noticias/$slug";
+  const slug = record.slug ?? "";
+
+  if (type === "entrepreneurs") {
+    return (
+      <article className="record-card entrepreneur-card">
+        <div className="entrepreneur-video-wrap">
+          <VideoPlayer url={record.youtube_url ?? ""} title={record.title} />
+        </div>
+        <div className="card-content">
+          <div className="entrepreneur-card-meta">
+            <span className="image-tag inline-tag">{record.category || "Emprendimiento local"}</span>
+            <span className="card-date">
+              <CalendarDays size={15} />
+              {dateLabel(record.publish_at)}
+            </span>
+          </div>
+          <h3>
+            <Link to={route} params={{ slug }}>
+              {record.title}
+            </Link>
+          </h3>
+          <p>
+            {record.body && record.body.length > 170
+              ? `${record.body.slice(0, 170)}…`
+              : (record.body ?? "")}
+          </p>
+          <div className="card-footer-actions">
+            <Link className="card-link" to={route} params={{ slug }}>
+              Ver reportaje completo
+              <ArrowUpRight size={18} />
+            </Link>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   const image = record.image || site.defaultAfiche;
-  const route = type === "events" ? "/eventos/$slug" : "/noticias/$slug";
   const allPhotos = Array.from(
     new Set([record.image, ...(record.gallery ?? [])].filter(Boolean)),
   );
@@ -103,10 +197,10 @@ export function RecordCard({
 
   return (
     <article className="record-card">
-      <Link to={route} params={{ slug: record.slug ?? "" }} className="card-image">
+      <Link to={route} params={{ slug }} className="card-image">
         <img
           src={image}
-          alt={record.image ? record.title : "Ilustración de una celebración cultural comunitaria"}
+          alt={record.image ? record.title : "Ilustración comunitaria de Uniendo Barrios"}
           width="600"
           height="420"
           loading="lazy"
@@ -125,44 +219,23 @@ export function RecordCard({
       <div className="card-content">
         <span className="card-date">
           <CalendarDays size={15} />
-          {dateLabel(record.event_date ?? record.publish_at)}
+          {dateLabel(record.publish_at)}
         </span>
         <h3>
-          <Link to={route} params={{ slug: record.slug ?? "" }}>
+          <Link to={route} params={{ slug }}>
             {record.title}
           </Link>
         </h3>
-        {type === "events" ? (
-          <div className="event-meta">
-            {record.event_time && (
-              <span>
-                <Clock3 size={15} />
-                {record.event_time} horas
-              </span>
-            )}
-            <span>
-              <MapPin size={15} />
-              {record.location || "Paipote"}
-            </span>
-          </div>
-        ) : (
-          <p>
-            {record.body && record.body.length > 140
-              ? `${record.body.slice(0, 140)}…`
-              : (record.body ?? "")}
-          </p>
-        )}
+        <p>
+          {record.body && record.body.length > 140
+            ? `${record.body.slice(0, 140)}…`
+            : (record.body ?? "")}
+        </p>
         <div className="card-footer-actions">
-          <Link className="card-link" to={route} params={{ slug: record.slug ?? "" }}>
-            {type === "events" ? "Conoce el encuentro" : "Leer noticia"}
+          <Link className="card-link" to={route} params={{ slug }}>
+            Leer noticia
             <ArrowUpRight size={18} />
           </Link>
-          {type === "events" && (
-            <ContactButton
-              compact
-              message={`Hola, quiero inscribirme o recibir información sobre: ${record.title}.`}
-            />
-          )}
         </div>
       </div>
     </article>
@@ -280,29 +353,13 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
   );
 }
 
-export function VideoPlayer({ url, title }: { url: string; title: string }) {
-  const id = youtubeId(url);
-  return id ? (
-    <iframe
-      className="youtube-player"
-      src={`https://www.youtube-nocookie.com/embed/${id}`}
-      title={title}
-      loading="lazy"
-      allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-      allowFullScreen
-    />
-  ) : (
-    <p className="empty-note">El video estará disponible próximamente.</p>
-  );
-}
-
 export function Detail({
   record,
   type,
   related,
 }: {
   record: ContentRecord;
-  type: "events" | "news";
+  type: "news" | "entrepreneurs";
   related: ContentRecord[];
 }) {
   const [shared, setShared] = useState(false);
@@ -325,28 +382,45 @@ export function Detail({
     ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(currentUrl)}`
     : null;
 
+  const backRoute = type === "entrepreneurs" ? "/emprendedores" : "/noticias";
+  const backLabel = type === "entrepreneurs" ? "emprendedores" : "noticias";
+
   return (
     <div className="container detail">
-      <Link to={type === "events" ? "/eventos" : "/noticias"} className="text-link">
+      <Link to={backRoute} className="text-link">
         <ChevronLeft size={18} />
-        Volver a {type === "events" ? "eventos" : "noticias"}
+        Volver a {backLabel}
       </Link>
       <div className="detail-grid">
         <article>
-          <div className="detail-category">{record.category || "Comunidad"}</div>
+          <div className="detail-category">
+            {record.category || (type === "entrepreneurs" ? "Emprendimiento local" : "Comunidad")}
+          </div>
           <h1>{record.title}</h1>
           <span className="card-date">
             <CalendarDays size={16} />
-            {dateLabel(record.event_date ?? record.publish_at)}
+            {dateLabel(record.publish_at)}
           </span>
-          <Gallery title={record.title} images={galleryImages} />
-          {!combinedImages.length && (
-            <small className="illustration-note">
-              Imagen ilustrativa. No corresponde a fotografías del encuentro.
-            </small>
+          {type === "entrepreneurs" ? (
+            <>
+              <div style={{ margin: "24px 0" }}>
+                <VideoPlayer url={record.youtube_url ?? ""} title={record.title} />
+              </div>
+              {record.image && <Gallery title={record.title} images={[record.image]} />}
+              <RichBody text={record.body} />
+            </>
+          ) : (
+            <>
+              <Gallery title={record.title} images={galleryImages} />
+              {!combinedImages.length && (
+                <small className="illustration-note">
+                  Imagen ilustrativa de la comunidad Uniendo Barrios.
+                </small>
+              )}
+              <RichBody text={record.body} />
+              {record.youtube_url && <VideoPlayer url={record.youtube_url} title={record.title} />}
+            </>
           )}
-          <RichBody text={record.body} />
-          {record.youtube_url && <VideoPlayer url={record.youtube_url} title={record.title} />}
           <div className="share-row" aria-label="Compartir publicación">
             <button
               className="button-secondary"
@@ -388,42 +462,25 @@ export function Detail({
           </div>
         </article>
         <aside className="detail-aside">
-          <h3>{type === "events" ? "NOS ENCONTRAMOS" : "SOMOS COMUNIDAD"}</h3>
-          {type === "events" && (
-            <>
-              <p>
-                <CalendarDays size={18} />
-                {dateLabel(record.event_date ?? record.publish_at)}
-              </p>
-              {record.event_time && (
-                <p>
-                  <Clock3 size={18} />
-                  {record.event_time} horas
-                </p>
-              )}
-              <p>
-                <MapPin size={18} />
-                {record.location || "Paipote"}
-              </p>
-              <iframe
-                title="Ubicación en Paipote"
-                src={`https://maps.google.com/maps?q=${encodeURIComponent(
-                  record.location || "Paipote, Chile",
-                )}&output=embed`}
-                loading="lazy"
-              />
-              <h4>AUSPICIA</h4>
-              <strong>{record.sponsors || "Uniendo Barrios"}</strong>
-            </>
-          )}
-          <p>Comparte, participa y sé parte de nuestra comunidad.</p>
-          <ContactButton message={`Hola, quiero información sobre ${record.title}.`} />
+          <h3>{type === "entrepreneurs" ? "APOYA LO LOCAL" : "SOMOS COMUNIDAD"}</h3>
+          <p>
+            {type === "entrepreneurs"
+              ? "¿Tienes un emprendimiento o proyecto en Paipote y quieres aparecer en nuestros reportajes?"
+              : "Comparte, participa y sé parte de nuestra comunidad en Paipote."}
+          </p>
+          <ContactButton
+            message={
+              type === "entrepreneurs"
+                ? `Hola, vi el reportaje "${record.title}" y quiero contactar con Uniendo Barrios.`
+                : `Hola, quiero información sobre ${record.title}.`
+            }
+          />
         </aside>
       </div>
       {related.length > 0 && (
         <section className="section">
           <h2>
-            MÁS <em>{type === "events" ? "ENCUENTROS" : "NOTICIAS"}</em>
+            MÁS <em>{type === "entrepreneurs" ? "REPORTAJES" : "NOTICIAS"}</em>
           </h2>
           <div className="cards-grid">
             {related.slice(0, 3).map((r) => (

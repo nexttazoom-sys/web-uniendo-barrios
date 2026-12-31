@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { contentQuery } from "@/lib/content-query";
 import { bannerIsActive, pageHead, site } from "@/lib/community";
-import { ContactButton, Eyebrow, SectionHeading, FinalCTA, Reveal } from "@/components/community/site";
+import { ContactButton, SectionHeading, FinalCTA, Reveal } from "@/components/community/site";
 import { RecordCard } from "@/components/community/content";
 
 export const Route = createFileRoute("/")({
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/")({
   head: () =>
     pageHead(
       "Cultura, alegría y comunidad",
-      "Agrupación Cultural Uniendo Barrios en Paipote, Atacama. Encuentros, historia, noticias, cursos y talleres para nuestra comunidad.",
+      "Agrupación Cultural Uniendo Barrios en Paipote, Atacama. Historia, noticias, reportajes de emprendedores locales y comunidad.",
       site.defaultBanner,
     ),
 });
@@ -52,6 +52,22 @@ function renderBannerHeading(title: string) {
   );
 }
 
+const ALLOWED_BANNER_ROUTES = [
+  "/historia",
+  "/noticias",
+  "/emprendedores",
+  "/economicos",
+  "/contacto",
+] as const;
+
+type AllowedBannerRoute = (typeof ALLOWED_BANNER_ROUTES)[number];
+
+function resolveBannerLink(raw?: string): AllowedBannerRoute {
+  if (!raw) return "/historia";
+  const match = ALLOWED_BANNER_ROUTES.find((r) => raw === r || raw.startsWith(`${r}/`));
+  return match ?? "/historia";
+}
+
 function Home() {
   const { data } = useSuspenseQuery(contentQuery);
   const [index, setIndex] = useState(0);
@@ -64,7 +80,6 @@ function Home() {
   const banners = activeBanners.length ? activeBanners : data.banners;
   const safeIndex = banners.length ? index % banners.length : 0;
   const banner = banners[safeIndex];
-  const featuredEvent = data.events[0];
   const isMemoryBanner =
     safeIndex === 0 && (!banner || banner.title.toLowerCase().includes("memoria de paipote"));
 
@@ -91,16 +106,19 @@ function Home() {
   const whatsappMessage = banner
     ? `Hola, quiero información sobre: ${banner.title}.`
     : "Hola, quiero conocer más sobre Uniendo Barrios.";
-
-  const secondaryLink =
-    isMemoryBanner && featuredEvent?.slug
-      ? `/eventos/${featuredEvent.slug}`
-      : banner?.link && banner.link !== "/contacto"
-        ? banner.link
-        : "/eventos";
+  const secondaryLink = resolveBannerLink(banner?.link);
+  const secondaryLabel =
+    secondaryLink === "/historia"
+      ? "Conoce nuestra historia"
+      : secondaryLink === "/noticias"
+        ? "Ver noticias"
+        : secondaryLink === "/emprendedores"
+          ? "Ver emprendedores"
+          : "Ir a contacto";
 
   return (
     <>
+      {/* 1) CARRUSEL DE BANNERS */}
       <section
         className="home-hero"
         onMouseEnter={() => setHovered(true)}
@@ -126,27 +144,16 @@ function Home() {
               <div className="hero-meta">
                 <span>
                   <MapPin size={15} />
-                  {featuredEvent?.location || "Centro Comunitario"}
+                  Paipote, Atacama
                 </span>
               </div>
             )}
             <div className="hero-buttons">
               <ContactButton message={whatsappMessage} />
-              {secondaryLink.startsWith("/eventos/") && featuredEvent?.slug ? (
-                <Link
-                  to="/eventos/$slug"
-                  params={{ slug: featuredEvent.slug }}
-                  className="button-secondary"
-                >
-                  Conoce el encuentro
-                  <ArrowUpRight size={18} />
-                </Link>
-              ) : (
-                <Link to={secondaryLink as "/eventos"} className="button-secondary">
-                  Ver actividades
-                  <ArrowUpRight size={18} />
-                </Link>
-              )}
+              <Link to={secondaryLink} className="button-secondary">
+                {secondaryLabel}
+                <ArrowUpRight size={18} />
+              </Link>
             </div>
             <div className="sponsor-caption">
               AUSPICIA:{" "}
@@ -247,8 +254,9 @@ function Home() {
         </div>
       </div>
 
+      {/* 2) COLABORADORES */}
       <Reveal>
-        <section className="collaborator-strip container">
+        <section className="collaborator-strip container" aria-label="Nuestros colaboradores">
           <span>
             NUESTROS
             <br />
@@ -256,7 +264,7 @@ function Home() {
           </span>
           <div className="partner-logos">
             {data.collaborators.map((c) => (
-              <Link to="/colaboradores" key={c.id}>
+              <div key={c.id} className="partner-item">
                 {c.image ? (
                   <img src={c.image} alt={c.title} width="140" height="70" loading="lazy" />
                 ) : (
@@ -265,95 +273,24 @@ function Home() {
                     {c.title}
                   </span>
                 )}
-              </Link>
+              </div>
             ))}
           </div>
-          <Link to="/colaboradores" className="text-link">
-            Ver todos <ArrowUpRight size={18} />
+          <Link to="/contacto" className="text-link">
+            Súmate como aliado <ArrowUpRight size={18} />
           </Link>
         </section>
       </Reveal>
 
+      {/* 3) SECCIÓN DE NOTICIAS (conectada al mismo origen de datos que /noticias) */}
       <Reveal>
-        <section className="section container intro-section">
-          <div className="intro-mark">✳</div>
-          <div>
-            <Eyebrow>UNA AGRUPACIÓN, MUCHOS BARRIOS</Eyebrow>
-            <h2>
-              LA CULTURA NOS UNE.
-              <br />
-              LA <em>ALEGRÍA</em> NOS MUEVE.
-            </h2>
-          </div>
-          <div className="intro-description">
-            <p>
-              Nacimos para volver a encontrarnos. Desde 2016, creamos espacios de cultura, identidad
-              y entretención para nuestra comunidad de Paipote.
-            </p>
-            <Link to="/historia" className="text-link">
-              Esta es nuestra historia <ArrowUpRight size={19} />
-            </Link>
-          </div>
-        </section>
-      </Reveal>
-
-      <Reveal>
-        <section className="events-section">
-          <div className="container section">
-            <SectionHeading
-              label="HAY UN LUGAR PARA TI"
-              title="NOS"
-              accent="ENCONTRAMOS"
-              to="/eventos"
-              linkText="Todos los eventos"
-            />
-            <div className="cards-grid">
-              {data.events.slice(0, 3).map((r) => (
-                <RecordCard key={r.id} record={r} type="events" />
-              ))}
-              <Link to="/eventos" className="participate-card">
-                <span className="participate-star">✳</span>
-                <span>CULTURA EN MOVIMIENTO</span>
-                <h3>
-                  EL PRÓXIMO
-                  <br />
-                  ENCUENTRO
-                  <br />
-                  ES CONTIGO.
-                </h3>
-                <p>Descubre nuestras actividades y sé parte de lo que viene.</p>
-                <span className="button-primary">
-                  Explorar eventos <ArrowUpRight size={18} />
-                </span>
-              </Link>
-              <Link to="/eventos" search={{ categoria: "talleres" }} className="workshop-card">
-                <Music2 size={32} />
-                <span>CURSOS Y TALLERES</span>
-                <h3>
-                  APRENDER.
-                  <br />
-                  CREAR.
-                  <br />
-                  <em>COMPARTIR.</em>
-                </h3>
-                <p>Consulta por las actividades y talleres de la comunidad.</p>
-                <span className="text-link">
-                  Ver cursos y talleres <ArrowUpRight size={18} />
-                </span>
-              </Link>
-            </div>
-          </div>
-        </section>
-      </Reveal>
-
-      <Reveal>
-        <section className="section container">
+        <section className="section container" aria-label="Últimas noticias">
           <SectionHeading
             label="LO QUE PASA EN NUESTROS BARRIOS"
-            title="HISTORIAS QUE"
-            accent="CONECTAN"
+            title="NOTICIAS Y"
+            accent="HISTORIAS"
             to="/noticias"
-            linkText="Todas las noticias"
+            linkText="Ver todas las noticias"
           />
           <div className="news-home-grid">
             {data.news.slice(0, 3).map((r) => (
@@ -369,17 +306,18 @@ function Home() {
                 QUE CONTAR.
               </h3>
               <p>
-                Conoce las novedades, iniciativas y personas que dan vida a Uniendo Barrios en
+                Conoce las novedades, crónicas y personas que dan vida a Uniendo Barrios en
                 Paipote.
               </p>
               <Link to="/noticias" className="text-link">
-                Sigue nuestras historias <ArrowUpRight size={19} />
+                Ir al blog de noticias <ArrowUpRight size={19} />
               </Link>
             </div>
           </div>
         </section>
       </Reveal>
 
+      {/* 4) BLOQUE DE CONTACTO DIRECTO */}
       <FinalCTA />
     </>
   );

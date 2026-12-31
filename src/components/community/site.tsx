@@ -142,6 +142,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   }
 
   const footerWhatsapp = whatsappUrl("Hola, quiero comunicarme con Uniendo Barrios.");
+  const primaryNav = nav.filter(([, to]) => to !== "/login");
 
   return (
     <>
@@ -171,7 +172,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             />
           </Link>
           <nav className="desktop-nav" aria-label="Menú principal">
-            {nav.map(([name, to]) => {
+            {primaryNav.map(([name, to]) => {
               const isActive = to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`);
               return (
                 <Link key={to} to={to} className={isActive ? "active" : ""}>
@@ -179,19 +180,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 </Link>
               );
             })}
-          </nav>
-          <div className="header-actions">
             <Link
-              to={isLoggedIn ? "/admin" : "/admin/login"}
-              className="admin-login-btn"
-              aria-label={
-                isLoggedIn ? "Ir al Panel de Administración" : "Iniciar sesión como administrador"
-              }
+              to={isLoggedIn ? "/admin" : "/login"}
+              className={`nav-login-link ${path === "/login" ? "active" : ""}`}
             >
-              {isLoggedIn ? <ShieldCheck size={16} /> : <LogIn size={16} />}
+              {isLoggedIn ? <ShieldCheck size={15} /> : <LogIn size={15} />}
               <span>{isLoggedIn ? "Panel Admin" : "Login"}</span>
             </Link>
-            <ContactButton />
+          </nav>
+          <div className="header-actions">
+            <ContactButton compact />
             <button
               className="mobile-toggle"
               aria-label={open ? "Cerrar menú" : "Abrir menú"}
@@ -204,18 +202,18 @@ export function SiteShell({ children }: { children: ReactNode }) {
         </div>
         {open && (
           <nav className="mobile-nav" aria-label="Menú móvil">
-            {nav.map(([name, to]) => (
+            {primaryNav.map(([name, to]) => (
               <Link key={to} to={to} onClick={() => setOpen(false)}>
                 {name}
                 <ArrowUpRight size={18} />
               </Link>
             ))}
             <Link
-              to={isLoggedIn ? "/admin" : "/admin/login"}
+              to={isLoggedIn ? "/admin" : "/login"}
               className="mobile-login-link"
               onClick={() => setOpen(false)}
             >
-              {isLoggedIn ? "Panel de Administración" : "Login Administrador"}
+              {isLoggedIn ? "Panel Admin" : "Login"}
               {isLoggedIn ? <ShieldCheck size={18} /> : <LogIn size={18} />}
             </Link>
           </nav>
@@ -265,15 +263,15 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div>
-            <h3>EXPLORA</h3>
+            <h3>SECCIONES</h3>
             {nav.map(([name, to]) => (
-              <Link key={to} to={to}>
-                {name}
+              <Link key={to} to={to === "/login" && isLoggedIn ? "/admin" : to}>
+                {to === "/login" && isLoggedIn ? "Panel Admin" : name}
               </Link>
             ))}
           </div>
           <div>
-            <h3>ENCONTRÉMONOS</h3>
+            <h3>CONTACTO DIRECTO</h3>
             <span>
               <MapPin size={16} />
               {site.location}
@@ -292,14 +290,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </div>
           <div>
             <h3>SOMOS COMUNIDAD</h3>
-            <p>Un espacio para crear, compartir y mantener viva nuestra identidad.</p>
+            <p>Un espacio para difundir nuestra memoria, noticias y emprendimientos de Paipote.</p>
             <Link to="/historia" className="footer-story">
               Conoce nuestra historia <ArrowUpRight size={17} />
             </Link>
           </div>
         </div>
         <div className="container footer-bottom">
-          <span>© {new Date().getUTCFullYear()} {site.name}.</span>
+          <span>
+            © {new Date().getUTCFullYear()} {site.name}.
+          </span>
           <span>
             Hecho con cariño, desde Paipote, Atacama. <span className="yellow-star">✳</span>
           </span>
@@ -352,7 +352,7 @@ export function SectionHeading({
   label: string;
   title: string;
   accent: string;
-  to?: "/eventos" | "/noticias" | "/historia" | "/colaboradores";
+  to?: "/noticias" | "/historia" | "/emprendedores" | "/economicos" | "/contacto";
   linkText?: string;
 }) {
   return (
@@ -376,14 +376,23 @@ export function SectionHeading({
 export function FinalCTA() {
   return (
     <Reveal>
-      <section className="container final-cta">
+      <section className="container final-cta" aria-label="Bloque de contacto directo">
         <div className="cta-star">✳</div>
         <div>
           <span>CADA GRAN IDEA COMIENZA CON UNA CONVERSACIÓN</span>
           <h2>¿HABLAMOS?</h2>
-          <p>Inscripciones, ofertas, colaboraciones y consultas. Te respondemos rápido.</p>
+          <p>
+            Colaboraciones, difusión de emprendimientos, historias y consultas. Te respondemos
+            rápido.
+          </p>
         </div>
-        <ContactButton size="lg" />
+        <div className="cta-actions">
+          <ContactButton size="lg" />
+          <Link to="/contacto" className="button-secondary">
+            Ir a Contacto
+            <ArrowUpRight size={18} />
+          </Link>
+        </div>
         <ArrowRight className="cta-arrow" size={90} />
       </section>
     </Reveal>

@@ -168,8 +168,10 @@ function Contact() {
                     <option value="" disabled>
                       Elige un motivo
                     </option>
-                    <option>Participar en un evento</option>
-                    <option>Cursos y talleres</option>
+                    <option>Reportaje en Emprendedores</option>
+                    <option>Historia y memoria de Paipote</option>
+                    <option>Noticias o difusión comunitaria</option>
+                    <option>Sección Económicos</option>
                     <option>Colaborar con la agrupación</option>
                     <option>Consulta general</option>
                   </select>

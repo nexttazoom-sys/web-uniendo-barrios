@@ -10,7 +10,7 @@ SELECT * FROM (
       'Rescatando la memoria de Paipote',
       'ENCUENTRO COMUNITARIO',
       'Conociendo y rescatando la memoria, la historia y la identidad de Paipote. Juntos reconociéndolos en la historia.',
-      '/eventos',
+      '/historia',
       '',
       '/images/afiche-paipote.jpg',
       'published',

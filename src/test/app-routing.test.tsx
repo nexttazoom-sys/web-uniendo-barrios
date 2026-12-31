@@ -7,32 +7,45 @@ import { createSeedStore, fetchPublicContent, loginAdmin, sha256Hex } from "@/li
 import {
   bannerIsActive,
   contactSchema,
+  nav,
   pageHead,
   site,
   slugify,
   whatsappUrl,
   youtubeId,
+  youtubeWatchUrl,
 } from "@/lib/community";
 import { routeTree } from "@/routeTree.gen";
 
-describe("App routing", () => {
+describe("App routing (exact 7 sections + admin)", () => {
   const createTestRouter = () =>
     createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-  it("matches all public routes, /admin, /admin/login, and /admin/*", () => {
+  it("exposes exactly the 7 required navigation sections", () => {
+    expect(nav.map(([, to]) => to)).toEqual([
+      "/",
+      "/historia",
+      "/noticias",
+      "/emprendedores",
+      "/economicos",
+      "/contacto",
+      "/login",
+    ]);
+  });
+
+  it("matches all 7 public sections, blog details, and private /admin routes", () => {
     const router = createTestRouter();
     const paths = [
       "/",
       "/historia",
-      "/eventos",
-      "/eventos/rescatando-la-memoria-de-paipote",
       "/noticias",
       "/noticias/un-encuentro-con-la-memoria",
-      "/videos",
-      "/colaboradores",
+      "/emprendedores",
+      "/emprendedores/panaderia-paipote",
+      "/economicos",
       "/contacto",
+      "/login",
       "/admin",
-      "/admin/login",
       "/admin/cualquier-ruta",
     ];
 
@@ -42,38 +55,43 @@ describe("App routing", () => {
     }
   });
 
-  it("renders event, news detail, and admin routes directly under root", () => {
+  it("renders news detail, entrepreneur detail, /login, and /admin routes directly under root", () => {
     const router = createTestRouter();
-
-    expect(
-      router.matchRoutes("/eventos/rescatando-la-memoria-de-paipote").map((m) => m.routeId),
-    ).toEqual([rootRouteId, "/eventos/$slug"]);
 
     expect(
       router.matchRoutes("/noticias/un-encuentro-con-la-memoria").map((m) => m.routeId),
     ).toEqual([rootRouteId, "/noticias/$slug"]);
 
-    expect(router.matchRoutes("/admin/login").map((m) => m.routeId)).toEqual([
-      rootRouteId,
-      "/admin/login",
-    ]);
+    expect(
+      router.matchRoutes("/emprendedores/panaderia-paipote").map((m) => m.routeId),
+    ).toEqual([rootRouteId, "/emprendedores/$slug"]);
+
+    expect(router.matchRoutes("/login").map((m) => m.routeId)).toEqual([rootRouteId, "/login"]);
 
     expect(router.matchRoutes("/admin/cualquier-ruta").map((m) => m.routeId)).toEqual([
       rootRouteId,
       "/admin/$",
     ]);
   });
+
+  it("no longer matches removed legacy routes (/eventos, /videos, /colaboradores)", () => {
+    const router = createTestRouter();
+    for (const removed of ["/eventos", "/videos", "/colaboradores"]) {
+      const matches = router.matchRoutes(removed);
+      expect(matches.at(-1)?.routeId).toBe(rootRouteId);
+    }
+  });
 });
 
 describe("Independent site config & assets", () => {
-  it("centralizes WhatsApp, email, domain, and local images without Lovable URLs", () => {
+  it("centralizes WhatsApp, email, domain, and 1200x630 OG image without Lovable URLs", () => {
     expect(WHATSAPP_PUBLICIDAD).toBe("56951409184");
     expect(site.whatsapp).toBe("56951409184");
     expect(site.email).toBe("contacto@uniendobarrios.cl");
     expect(SITE_CONFIG.domain).toBe("uniendobarrios.cl");
     expect(SITE_CONFIG.logo).toBe("/images/logo-uniendo-barrios.jpg");
     expect(SITE_CONFIG.defaultAfiche).toBe("/images/afiche-paipote.jpg");
-    expect(SITE_CONFIG.defaultBanner).toBe("/images/og-banner.jpg");
+    expect(SITE_CONFIG.defaultBanner).toBe("/images/og-social.jpg");
     expect(SITE_CONFIG.logo).not.toContain("__l5e");
     expect(SITE_CONFIG.defaultBanner).not.toContain("__l5e");
     expect(whatsappUrl("Hola Uniendo Barrios")).toBe(
@@ -81,12 +99,12 @@ describe("Independent site config & assets", () => {
     );
   });
 
-  it("builds local SEO and Open Graph metadata with default or custom image", () => {
+  it("builds local SEO and Open Graph metadata with 1200x630 default or custom image", () => {
     const defaultHead = pageHead("Inicio", "Descripción");
     const ogImage = defaultHead.meta.find(
       (m) => "property" in m && m.property === "og:image",
     ) as { content?: string } | undefined;
-    expect(ogImage?.content).toBe("https://uniendobarrios.cl/images/og-banner.jpg");
+    expect(ogImage?.content).toBe("https://uniendobarrios.cl/images/og-social.jpg");
 
     const customHead = pageHead("Noticia", "Extracto", "https://cdn.example.com/foto.jpg");
     const customOg = customHead.meta.find(
@@ -101,9 +119,7 @@ describe("Community helpers & hybrid CMS", () => {
     const seed = createSeedStore();
     expect(seed.content.banners.length).toBeGreaterThanOrEqual(2);
     expect(seed.content.banners.some((b) => b.title.includes("Cursos y Talleres 2027"))).toBe(false);
-    expect(seed.content.events.some((e) => e.slug === "rescatando-la-memoria-de-paipote")).toBe(
-      false,
-    );
+    expect(Array.isArray(seed.content.entrepreneurs)).toBe(true);
     expect(seed.content.collaborators.length).toBeGreaterThanOrEqual(2);
 
     const content = await fetchPublicContent();
@@ -121,17 +137,23 @@ describe("Community helpers & hybrid CMS", () => {
     expect(digest).toHaveLength(64);
   });
 
-  it("parses valid YouTube URLs and rejects invalid ones", () => {
+  it("parses valid YouTube URLs (watch, youtu.be, shorts, embed, live) and rejects invalid ones", () => {
     expect(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
-    expect(youtubeId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(youtubeId("https://youtu.be/dQw4w9WgXcQ?si=abc")).toBe("dQw4w9WgXcQ");
+    expect(youtubeId("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://www.youtube.com/embed/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(youtubeId("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(youtubeWatchUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")).toBe(
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
     expect(youtubeId("https://example.com/watch?v=dQw4w9WgXcQ")).toBeNull();
+    expect(youtubeId("javascript:alert(1)")).toBeNull();
     expect(youtubeId("")).toBeNull();
   });
 
   it("slugifies Spanish titles with accents cleanly", () => {
-    expect(slugify("Rescatando la Memoria de Paipote: ¡Encuentro 2026!")).toBe(
-      "rescatando-la-memoria-de-paipote-encuentro-2026",
+    expect(slugify("Emprendedores de Paipote: ¡Café y Panadería!")).toBe(
+      "emprendedores-de-paipote-cafe-y-panaderia",
     );
   });
 
@@ -140,8 +162,8 @@ describe("Community helpers & hybrid CMS", () => {
       contactSchema.safeParse({
         name: "María González",
         email: "maria@paipote.cl",
-        reason: "Cursos y talleres",
-        message: "Hola, me gustaría inscribirme en el taller de música.",
+        reason: "Reportaje en Emprendedores",
+        message: "Hola, me gustaría postular mi emprendimiento local para un reportaje.",
       }).success,
     ).toBe(true);
 

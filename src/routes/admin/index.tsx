@@ -52,7 +52,7 @@ function AdminIndexPage() {
 
   useEffect(() => {
     if (authState === "signed_out" || adminQuery.isError) {
-      void navigate({ to: "/admin/login", replace: true });
+      void navigate({ to: "/login", replace: true });
     }
   }, [authState, adminQuery.isError, navigate]);
 
@@ -77,7 +77,7 @@ function AdminIndexPage() {
       onLogout={async () => {
         await logoutAdmin();
         queryClient.removeQueries({ queryKey: ["admin-content"] });
-        void navigate({ to: "/admin/login", replace: true });
+        void navigate({ to: "/login", replace: true });
       }}
     />
   );

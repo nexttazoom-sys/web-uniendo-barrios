@@ -85,7 +85,7 @@ export function createSeedStore(): LocalStore {
           title: "Rescatando la memoria de Paipote",
           label: "ENCUENTRO COMUNITARIO",
           body: "Conociendo y rescatando la memoria, la historia y la identidad de Paipote. Juntos reconociéndolos en la historia.",
-          link: "/eventos",
+          link: "/historia",
           emoji: "",
           image: SITE_CONFIG.defaultAfiche,
           sort_order: 0,
@@ -113,13 +113,12 @@ export function createSeedStore(): LocalStore {
           created_at: created,
         },
       ],
-      events: [],
       news: [
         {
           id: "00000000-0000-4000-8000-000000000301",
           title: "Un encuentro con la memoria de nuestro Paipote",
           slug: "un-encuentro-con-la-memoria",
-          body: "Este 28 de diciembre nos reunimos en el Centro Comunitario para reconocer nuestra historia y compartir la identidad que nos une.\n\nEl encuentro cuenta con el auspicio de **Kinross** y la participación de las agrupaciones comunitarias de Paipote.",
+          body: "Nos reunimos en comunidad para reconocer nuestra historia y compartir la identidad que nos une en Paipote.\n\nLa iniciativa cuenta con el auspicio de **Kinross** y la participación de las agrupaciones comunitarias de Paipote.",
           category: "Cultura",
           image: SITE_CONFIG.defaultAfiche,
           gallery: [SITE_CONFIG.defaultAfiche],
@@ -130,7 +129,7 @@ export function createSeedStore(): LocalStore {
           created_at: "2026-12-09T12:00:00.000Z",
         },
       ],
-      videos: [],
+      entrepreneurs: [],
       collaborators: [
         {
           id: "00000000-0000-4000-8000-000000000501",
@@ -172,9 +171,8 @@ function readLocalStore(): LocalStore {
     return {
       content: {
         banners: parsed.content?.banners ?? seed.content.banners,
-        events: parsed.content?.events ?? seed.content.events,
         news: parsed.content?.news ?? seed.content.news,
-        videos: parsed.content?.videos ?? seed.content.videos,
+        entrepreneurs: parsed.content?.entrepreneurs ?? seed.content.entrepreneurs,
         collaborators: parsed.content?.collaborators ?? seed.content.collaborators,
       },
       messages: parsed.messages ?? [],
@@ -207,9 +205,10 @@ export function importLocalStoreJson(jsonText: string): void {
   const next: LocalStore = {
     content: {
       banners: Array.isArray(parsed.content.banners) ? parsed.content.banners : seed.content.banners,
-      events: Array.isArray(parsed.content.events) ? parsed.content.events : seed.content.events,
       news: Array.isArray(parsed.content.news) ? parsed.content.news : seed.content.news,
-      videos: Array.isArray(parsed.content.videos) ? parsed.content.videos : seed.content.videos,
+      entrepreneurs: Array.isArray(parsed.content.entrepreneurs)
+        ? parsed.content.entrepreneurs
+        : seed.content.entrepreneurs,
       collaborators: Array.isArray(parsed.content.collaborators)
         ? parsed.content.collaborators
         : seed.content.collaborators,
@@ -403,14 +402,13 @@ function filterPublishedLocal(store: LocalStore): PublicContent {
 
   return {
     banners: sort(store.content.banners.filter((b) => bannerIsActive(b, now))),
-    events: sort(
-      store.content.events.filter((r) => r.status === "published" && Date.parse(r.publish_at) <= nowMs),
-    ),
     news: sort(
       store.content.news.filter((r) => r.status === "published" && Date.parse(r.publish_at) <= nowMs),
     ),
-    videos: sort(
-      store.content.videos.filter((r) => r.status === "published" && Date.parse(r.publish_at) <= nowMs),
+    entrepreneurs: sort(
+      store.content.entrepreneurs.filter(
+        (r) => r.status === "published" && Date.parse(r.publish_at) <= nowMs,
+      ),
     ),
     collaborators: sort(
       store.content.collaborators.filter(
@@ -598,9 +596,8 @@ export async function fetchAdminData(): Promise<AdminData> {
     mode: "local",
     content: {
       banners: sort(store.content.banners),
-      events: sort(store.content.events),
       news: sort(store.content.news),
-      videos: sort(store.content.videos),
+      entrepreneurs: sort(store.content.entrepreneurs),
       collaborators: sort(store.content.collaborators),
     },
     messages: store.messages,
@@ -618,11 +615,11 @@ export async function saveAdminRecord(input: {
 
   const parsed = recordSchema.parse(input.record);
 
-  if (input.table === "events" && (!parsed.event_date || !parsed.slug)) {
-    throw new Error("Completa la fecha y el enlace.");
-  }
-  if (input.table === "news" && !parsed.slug) {
+  if ((input.table === "news" || input.table === "entrepreneurs") && !parsed.slug) {
     throw new Error("Completa el enlace.");
+  }
+  if (input.table === "entrepreneurs" && !parsed.youtube_url?.trim()) {
+    throw new Error("Ingresa el enlace de YouTube del reportaje.");
   }
 
   const fields: Record<ContentTable, string[]> = {
@@ -640,21 +637,6 @@ export async function saveAdminRecord(input: {
       "status",
       "publish_at",
     ],
-    events: [
-      "title",
-      "slug",
-      "body",
-      "category",
-      "event_date",
-      "event_time",
-      "location",
-      "image",
-      "gallery",
-      "sponsors",
-      "sort_order",
-      "status",
-      "publish_at",
-    ],
     news: [
       "title",
       "slug",
@@ -667,7 +649,17 @@ export async function saveAdminRecord(input: {
       "status",
       "publish_at",
     ],
-    videos: ["title", "body", "youtube_url", "image", "sort_order", "status", "publish_at"],
+    entrepreneurs: [
+      "title",
+      "slug",
+      "body",
+      "category",
+      "youtube_url",
+      "image",
+      "sort_order",
+      "status",
+      "publish_at",
+    ],
     collaborators: ["title", "category", "image", "sort_order", "status", "publish_at"],
   };
 
@@ -689,7 +681,7 @@ export async function saveAdminRecord(input: {
   const store = readLocalStore();
   const list = store.content[input.table];
 
-  if ((input.table === "events" || input.table === "news") && parsed.slug) {
+  if ((input.table === "news" || input.table === "entrepreneurs") && parsed.slug) {
     const duplicate = list.find((item) => item.slug === parsed.slug && item.id !== input.id);
     if (duplicate) {
       throw new Error("Ya existe otro elemento con ese mismo enlace único (slug).");

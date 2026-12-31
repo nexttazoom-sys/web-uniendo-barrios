@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ArrowUp,
   Bold,
-  CalendarDays,
   Check,
   Clock3,
   Database,
@@ -29,9 +28,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Store,
   Trash2,
   Upload,
-  Video,
   X,
 } from "lucide-react";
 import {
@@ -62,27 +61,22 @@ const TAB_META: Record<AdminTab, { label: string; singular: string; description:
   banners: {
     label: "Portada",
     singular: "destacado",
-    description: "Carrusel principal que se muestra en la portada del sitio.",
-  },
-  events: {
-    label: "Eventos",
-    singular: "evento o taller",
-    description: "Encuentros comunitarios, cursos y talleres publicados en /eventos.",
+    description: "Carrusel principal que se muestra en la portada del sitio (/).",
   },
   news: {
     label: "Noticias",
     singular: "noticia",
-    description: "Historias, novedades y comunicados de la agrupación en /noticias.",
+    description: "Blog de noticias, crónicas y novedades de la agrupación en /noticias.",
   },
-  videos: {
-    label: "Videos",
-    singular: "video",
-    description: "Videos de YouTube destacados en la sección /videos.",
+  entrepreneurs: {
+    label: "Emprendedores",
+    singular: "reportaje",
+    description: "Reportajes locales con video de YouTube publicados en /emprendedores.",
   },
   collaborators: {
     label: "Colaboradores",
     singular: "colaborador",
-    description: "Agrupaciones, auspiciadores y aliados comunitarios.",
+    description: "Agrupaciones, auspiciadores y aliados mostrados en la portada.",
   },
   messages: {
     label: "Mensajes",
@@ -231,8 +225,8 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
         <img src={site.logo} width="82" height="82" alt="Uniendo Barrios" />
         <h1>ADMINISTRACIÓN</h1>
         <p>
-          Ingresa con tu cuenta de administrador para gestionar portada, eventos, noticias, videos,
-          colaboradores y mensajes.
+          Ingresa con tu cuenta de administrador para gestionar portada, noticias, reportajes de
+          emprendedores, colaboradores y mensajes.
         </p>
         <form onSubmit={handleSubmit}>
           <label className="field">
@@ -313,10 +307,10 @@ function createInitialState(table: ContentTable, record?: ContentRecord): Editor
   const nowLocal = toLocalDateTimeInput(new Date().toISOString());
 
   const defaultCategory =
-    table === "events"
-      ? "Encuentro comunitario"
-      : table === "news"
-        ? "Comunidad"
+    table === "news"
+      ? "Comunidad"
+      : table === "entrepreneurs"
+        ? "Emprendimiento local"
         : table === "collaborators"
           ? "Aliado comunitario"
           : "";
@@ -325,7 +319,7 @@ function createInitialState(table: ContentTable, record?: ContentRecord): Editor
     title: record?.title ?? "",
     body: record?.body ?? "",
     label: record?.label ?? "",
-    link: record?.link ?? "/eventos",
+    link: record?.link ?? "/historia",
     emoji: record?.emoji ?? "",
     image: record?.image ?? "",
     gallery: record?.gallery ?? [],
@@ -485,37 +479,35 @@ function AdminEditor({
 
     const publishIso = fromLocalDateTimeInput(form.publish_at) ?? new Date().toISOString();
 
-    if (table === "events" || table === "news") {
+    if (table === "news" || table === "entrepreneurs") {
       const cleanSlug = (form.slug.trim() || slugify(title)).toLowerCase();
       if (!/^[a-z0-9-]+$/.test(cleanSlug)) {
         setError("El enlace (slug) solo puede contener minúsculas, números y guiones.");
         return;
       }
-      if (table === "events" && !/^\d{4}-\d{2}-\d{2}$/.test(form.event_date)) {
-        setError("Selecciona una fecha válida para el evento.");
-        return;
-      }
     }
 
     if (table === "banners") {
-      const linkVal = form.link.trim() || "/contacto";
+      const linkVal = form.link.trim() || "/historia";
       if (!linkVal.startsWith("/") || linkVal.startsWith("//")) {
         setError(
-          "El enlace del banner debe ser una ruta interna que comience con / (ej. /eventos).",
+          "El enlace del banner debe ser una ruta interna que comience con / (ej. /historia, /noticias, /emprendedores o /contacto).",
         );
         return;
       }
     }
 
-    if ((table === "videos" || table === "news") && form.youtube_url.trim()) {
+    if ((table === "entrepreneurs" || table === "news") && form.youtube_url.trim()) {
       if (!youtubeId(form.youtube_url)) {
-        setError("El enlace de YouTube no es válido. Usa una URL de youtube.com o youtu.be.");
+        setError(
+          "El enlace de YouTube no es válido. Usa una URL de youtube.com/watch, youtu.be o youtube.com/shorts.",
+        );
         return;
       }
     }
 
-    if (table === "videos" && !form.youtube_url.trim()) {
-      setError("Ingresa el enlace de YouTube del video.");
+    if (table === "entrepreneurs" && !form.youtube_url.trim()) {
+      setError("Ingresa el enlace de YouTube del reportaje.");
       return;
     }
 
@@ -530,27 +522,20 @@ function AdminEditor({
     if (table === "banners") {
       payload.label = form.label.trim();
       payload.body = form.body;
-      payload.link = form.link.trim() || "/contacto";
+      payload.link = form.link.trim() || "/historia";
       payload.emoji = form.emoji.trim();
       payload.active = form.active;
       payload.starts_at = fromLocalDateTimeInput(form.starts_at);
       payload.ends_at = fromLocalDateTimeInput(form.ends_at);
-    } else if (table === "events") {
-      payload.slug = (form.slug.trim() || slugify(title)).toLowerCase();
-      payload.category = form.category.trim() || "Encuentro comunitario";
-      payload.event_date = form.event_date;
-      payload.event_time = form.event_time.trim();
-      payload.location = form.location.trim() || "Paipote";
-      payload.sponsors = form.sponsors.trim();
-      payload.body = form.body;
-      payload.gallery = form.gallery;
     } else if (table === "news") {
       payload.slug = (form.slug.trim() || slugify(title)).toLowerCase();
       payload.category = form.category.trim() || "Comunidad";
       payload.body = form.body;
       payload.gallery = form.gallery;
       payload.youtube_url = form.youtube_url.trim();
-    } else if (table === "videos") {
+    } else if (table === "entrepreneurs") {
+      payload.slug = (form.slug.trim() || slugify(title)).toLowerCase();
+      payload.category = form.category.trim() || "Emprendimiento local";
       payload.youtube_url = form.youtube_url.trim();
       payload.body = form.body;
     } else if (table === "collaborators") {
@@ -604,12 +589,6 @@ function AdminEditor({
             {form.status === "published" ? "Publicado" : "Borrador"}
           </span>
           <h3>{form.title || "Título de ejemplo"}</h3>
-          {table === "events" && (
-            <p style={{ margin: "6px 0", fontWeight: 600 }}>
-              {form.event_date ? dateLabel(form.event_date) : ""} · {form.event_time} horas ·{" "}
-              {form.location}
-            </p>
-          )}
           {coverPreview && <img src={coverPreview} alt={form.title || "Vista previa"} />}
           {form.body && <RichBody text={form.body} />}
           {ytPreviewId && (
@@ -629,7 +608,7 @@ function AdminEditor({
                 setForm((prev) => ({
                   ...prev,
                   title: nextTitle,
-                  ...((table === "events" || table === "news") && !slugTouched
+                  ...((table === "news" || table === "entrepreneurs") && !slugTouched
                     ? { slug: slugify(nextTitle) }
                     : {}),
                 }));
@@ -637,7 +616,11 @@ function AdminEditor({
               required
               minLength={2}
               maxLength={200}
-              placeholder="Ej: Rescatando la memoria de Paipote"
+              placeholder={
+                table === "entrepreneurs"
+                  ? "Ej: Panadería artesanal de doña Rosa en Paipote"
+                  : "Ej: Rescatando la memoria de Paipote"
+              }
             />
           </label>
 
@@ -657,7 +640,7 @@ function AdminEditor({
                 <input
                   value={form.link}
                   onChange={(e) => setForm((p) => ({ ...p, link: e.target.value }))}
-                  placeholder="/eventos"
+                  placeholder="/historia"
                 />
               </label>
               <label className="field">
@@ -672,7 +655,7 @@ function AdminEditor({
             </>
           )}
 
-          {(table === "events" || table === "news") && (
+          {(table === "news" || table === "entrepreneurs") && (
             <label className="field">
               Enlace único (slug) *
               <input
@@ -682,12 +665,16 @@ function AdminEditor({
                   setForm((p) => ({ ...p, slug: e.target.value.toLowerCase().replace(/\s+/g, "-") }));
                 }}
                 required
-                placeholder="rescatando-la-memoria-de-paipote"
+                placeholder={
+                  table === "entrepreneurs"
+                    ? "panaderia-artesanal-paipote"
+                    : "un-encuentro-con-la-memoria"
+                }
               />
             </label>
           )}
 
-          {(table === "events" || table === "news" || table === "collaborators") && (
+          {(table === "news" || table === "entrepreneurs" || table === "collaborators") && (
             <label className="field">
               Categoría
               <input
@@ -697,20 +684,21 @@ function AdminEditor({
                 maxLength={100}
               />
               <datalist id={`categories-${table}`}>
-                {table === "events" && (
-                  <>
-                    <option value="Encuentro comunitario" />
-                    <option value="Cursos y Talleres" />
-                    <option value="Festival" />
-                    <option value="Comunidad" />
-                  </>
-                )}
                 {table === "news" && (
                   <>
                     <option value="Comunidad" />
                     <option value="Cultura" />
-                    <option value="Eventos" />
-                    <option value="Talleres" />
+                    <option value="Historia" />
+                    <option value="Paipote" />
+                  </>
+                )}
+                {table === "entrepreneurs" && (
+                  <>
+                    <option value="Emprendimiento local" />
+                    <option value="Gastronomía" />
+                    <option value="Artesanía y diseño" />
+                    <option value="Oficios y servicios" />
+                    <option value="Comercio de barrio" />
                   </>
                 )}
                 {table === "collaborators" && (
@@ -724,61 +712,20 @@ function AdminEditor({
             </label>
           )}
 
-          {table === "events" && (
-            <>
-              <label className="field">
-                Fecha del encuentro *
-                <input
-                  type="date"
-                  value={form.event_date}
-                  onChange={(e) => setForm((p) => ({ ...p, event_date: e.target.value }))}
-                  required
-                />
-              </label>
-              <label className="field">
-                Horario
-                <input
-                  value={form.event_time}
-                  onChange={(e) => setForm((p) => ({ ...p, event_time: e.target.value }))}
-                  placeholder="19:00"
-                  maxLength={20}
-                />
-              </label>
-              <label className="field">
-                Lugar
-                <input
-                  value={form.location}
-                  onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))}
-                  placeholder="Centro Comunitario, Paipote"
-                  maxLength={300}
-                />
-              </label>
-              <label className="field">
-                Auspician / Acompañan
-                <input
-                  value={form.sponsors}
-                  onChange={(e) => setForm((p) => ({ ...p, sponsors: e.target.value }))}
-                  placeholder="Ej: Kinross"
-                  maxLength={1000}
-                />
-              </label>
-            </>
-          )}
-
-          {(table === "videos" || table === "news") && (
+          {(table === "entrepreneurs" || table === "news") && (
             <label className="field full">
-              Enlace de YouTube {table === "videos" ? "*" : "(opcional)"}
+              Enlace de YouTube {table === "entrepreneurs" ? "*" : "(opcional)"}
               <input
                 value={form.youtube_url}
                 onChange={(e) => setForm((p) => ({ ...p, youtube_url: e.target.value }))}
-                placeholder="https://www.youtube.com/watch?v=..."
-                required={table === "videos"}
+                placeholder="https://www.youtube.com/watch?v=... o https://youtu.be/... o /shorts/..."
+                required={table === "entrepreneurs"}
               />
               {form.youtube_url.trim() && (
                 <small style={{ color: ytPreviewId ? "oklch(0.45 0.14 148)" : "var(--destructive)" }}>
                   {ytPreviewId
                     ? `Video detectado correctamente (ID: ${ytPreviewId})`
-                    : "Ingresa una URL válida de YouTube (youtube.com o youtu.be)."}
+                    : "Ingresa una URL válida de YouTube (watch, youtu.be o shorts)."}
                 </small>
               )}
             </label>
@@ -837,8 +784,8 @@ function AdminEditor({
             <span>
               {table === "collaborators"
                 ? "Logo (PNG, SVG o JPG)"
-                : table === "events"
-                  ? "Afiche o imagen principal (se optimiza al subir)"
+                : table === "entrepreneurs"
+                  ? "Imagen de apoyo opcional (se optimiza al subir)"
                   : "Imagen principal (se optimiza al subir)"}
             </span>
             <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
@@ -876,7 +823,7 @@ function AdminEditor({
             )}
           </div>
 
-          {(table === "events" || table === "news") && (
+          {table === "news" && (
             <div className="field full">
               <span>Galería de fotografías ({form.gallery.length}/10 · reordenable)</span>
               <label className="button-secondary" style={{ width: "fit-content", cursor: "pointer" }}>
@@ -1123,27 +1070,20 @@ export function AdminDashboard({
     if (table === "banners") {
       payload.label = record.label ?? "";
       payload.body = record.body ?? "";
-      payload.link = record.link || "/contacto";
+      payload.link = record.link || "/historia";
       payload.emoji = record.emoji ?? "";
       payload.active = record.active ?? true;
       payload.starts_at = record.starts_at ?? null;
       payload.ends_at = record.ends_at ?? null;
-    } else if (table === "events") {
-      payload.slug = record.slug ?? slugify(record.title);
-      payload.category = record.category ?? "Encuentro comunitario";
-      payload.event_date = record.event_date ?? new Date().toISOString().slice(0, 10);
-      payload.event_time = record.event_time ?? "";
-      payload.location = record.location ?? "Paipote";
-      payload.sponsors = record.sponsors ?? "";
-      payload.body = record.body ?? "";
-      payload.gallery = record.gallery ?? [];
     } else if (table === "news") {
       payload.slug = record.slug ?? slugify(record.title);
       payload.category = record.category ?? "Comunidad";
       payload.body = record.body ?? "";
       payload.gallery = record.gallery ?? [];
       payload.youtube_url = record.youtube_url ?? "";
-    } else if (table === "videos") {
+    } else if (table === "entrepreneurs") {
+      payload.slug = record.slug ?? slugify(record.title);
+      payload.category = record.category ?? "Emprendimiento local";
       payload.youtube_url = record.youtube_url ?? "";
       payload.body = record.body ?? "";
     } else if (table === "collaborators") {
@@ -1198,9 +1138,8 @@ export function AdminDashboard({
 
   const sidebarItems: { id: AdminTab; icon: typeof ImageIcon; count: number }[] = [
     { id: "banners", icon: ImageIcon, count: data.content.banners.length },
-    { id: "events", icon: CalendarDays, count: data.content.events.length },
     { id: "news", icon: Newspaper, count: data.content.news.length },
-    { id: "videos", icon: Video, count: data.content.videos.length },
+    { id: "entrepreneurs", icon: Store, count: data.content.entrepreneurs.length },
     { id: "collaborators", icon: Handshake, count: data.content.collaborators.length },
     { id: "messages", icon: Inbox, count: data.messages.length },
   ];
@@ -1470,8 +1409,8 @@ export function AdminDashboard({
                 const thumb = resolvePreviewUrl(rec.image, mergedSignedUrls);
                 const publicPath =
                   rec.status === "published" && rec.slug
-                    ? tab === "events"
-                      ? `/eventos/${rec.slug}`
+                    ? tab === "entrepreneurs"
+                      ? `/emprendedores/${rec.slug}`
                       : tab === "news"
                         ? `/noticias/${rec.slug}`
                         : null
@@ -1487,12 +1426,11 @@ export function AdminDashboard({
                           {rec.title}
                         </h3>
                         <p>
-                          {tab === "events" &&
-                            `${rec.event_date ? dateLabel(rec.event_date) : ""} ${rec.event_time ? `· ${rec.event_time} h` : ""} · ${rec.location || "Paipote"}`}
                           {tab === "banners" && (rec.label || rec.body?.slice(0, 90) || "")}
                           {tab === "news" &&
                             `${rec.category || "Comunidad"} · ${dateLabel(rec.publish_at)}${rec.gallery?.length ? ` · ${rec.gallery.length} fotos` : ""}`}
-                          {tab === "videos" && (rec.youtube_url || "Sin enlace de YouTube")}
+                          {tab === "entrepreneurs" &&
+                            `${rec.category || "Emprendimiento local"} · ${dateLabel(rec.publish_at)} · ${rec.youtube_url || "Sin enlace de YouTube"}`}
                           {tab === "collaborators" && (rec.category || "Aliado comunitario")}
                         </p>
                         <div className="admin-badges">

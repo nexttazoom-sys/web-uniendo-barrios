@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SITE_CONFIG } from "@/config/site";
 
-export const tables = ["banners", "events", "news", "videos", "collaborators"] as const;
+export const tables = ["banners", "news", "entrepreneurs", "collaborators"] as const;
 export type ContentTable = (typeof tables)[number];
 
 export type ContentRecord = {
@@ -43,11 +43,11 @@ export type PublicContent = Record<ContentTable, ContentRecord[]>;
 export const nav = [
   ["Inicio", "/"],
   ["Historia", "/historia"],
-  ["Eventos", "/eventos"],
   ["Noticias", "/noticias"],
-  ["Videos", "/videos"],
-  ["Colaboradores", "/colaboradores"],
+  ["Emprendedores", "/emprendedores"],
+  ["Económicos", "/economicos"],
   ["Contacto", "/contacto"],
+  ["Login", "/login"],
 ] as const;
 
 export const site = SITE_CONFIG;
@@ -63,22 +63,40 @@ export function youtubeId(url: string) {
     const trimmed = url.trim();
     if (!trimmed) return null;
     const u = new URL(trimmed);
-    if (u.hostname === "youtu.be") {
-      const id = u.pathname.slice(1).split("/")[0];
+    const host = u.hostname.toLowerCase();
+    if (host === "youtu.be" || host === "www.youtu.be") {
+      const id = u.pathname.replace(/^\/+/, "").split("/")[0];
       return id && /^[\w-]{11}$/.test(id) ? id : null;
     }
     if (
-      ["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"].includes(
-        u.hostname,
-      )
+      [
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "www.youtube-nocookie.com",
+        "youtube-nocookie.com",
+      ].includes(host)
     ) {
-      const id = u.searchParams.get("v") ?? u.pathname.split("/")[2];
-      return id && /^[\w-]{11}$/.test(id) ? id : null;
+      const fromQuery = u.searchParams.get("v");
+      if (fromQuery && /^[\w-]{11}$/.test(fromQuery)) return fromQuery;
+
+      const segments = u.pathname.split("/").filter(Boolean);
+      const prefix = segments[0]?.toLowerCase();
+      if (prefix && ["embed", "shorts", "live", "v"].includes(prefix)) {
+        const candidate = segments[1];
+        return candidate && /^[\w-]{11}$/.test(candidate) ? candidate : null;
+      }
+      return null;
     }
     return null;
   } catch {
     return null;
   }
+}
+
+export function youtubeWatchUrl(url: string): string | null {
+  const id = youtubeId(url);
+  return id ? `https://www.youtube.com/watch?v=${id}` : null;
 }
 
 export function slugify(text: string) {
@@ -163,7 +181,7 @@ export function pageHead(title: string, description: string, image?: string) {
       {
         name: "keywords",
         content:
-          "Paipote, cultura Paipote, Uniendo Barrios, agrupación cultural Paipote, Atacama, Copiapó, talleres Paipote, eventos comunitarios",
+          "Paipote, cultura Paipote, Uniendo Barrios, agrupación cultural Paipote, Atacama, Copiapó, emprendedores Paipote, noticias Paipote, historia Paipote",
       },
       { property: "og:title", content: `${title} | Uniendo Barrios – Paipote` },
       { property: "og:description", content: description },

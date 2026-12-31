@@ -4,17 +4,17 @@ import { useEffect } from "react";
 import { hasActiveAdminSession } from "@/lib/cms";
 import { AdminLogin } from "@/components/community/admin";
 
-export const Route = createFileRoute("/admin/login")({
-  component: AdminLoginPage,
+export const Route = createFileRoute("/login")({
+  component: LoginPage,
   head: () => ({
     meta: [
-      { title: "Acceso Administrador | Uniendo Barrios – Paipote" },
+      { title: "Login Administrador | Uniendo Barrios – Paipote" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
 });
 
-function AdminLoginPage() {
+function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

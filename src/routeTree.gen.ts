@@ -10,15 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ColaboradoresRouteImport } from './routes/colaboradores'
 import { Route as ContactoRouteImport } from './routes/contacto'
+import { Route as EconomicosRouteImport } from './routes/economicos'
 import { Route as HistoriaRouteImport } from './routes/historia'
-import { Route as VideosRouteImport } from './routes/videos'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
-import { Route as AdminLoginRouteImport } from './routes/admin/login'
-import { Route as EventosIndexRouteImport } from './routes/eventos/index'
-import { Route as EventosSlugRouteImport } from './routes/eventos/$slug'
+import { Route as EmprendedoresIndexRouteImport } from './routes/emprendedores/index'
+import { Route as EmprendedoresSlugRouteImport } from './routes/emprendedores/$slug'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias/index'
 import { Route as NoticiasSlugRouteImport } from './routes/noticias/$slug'
 
@@ -27,14 +26,14 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ColaboradoresRoute = ColaboradoresRouteImport.update({
-  id: '/colaboradores',
-  path: '/colaboradores',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactoRoute = ContactoRouteImport.update({
   id: '/contacto',
   path: '/contacto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EconomicosRoute = EconomicosRouteImport.update({
+  id: '/economicos',
+  path: '/economicos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoriaRoute = HistoriaRouteImport.update({
@@ -42,9 +41,9 @@ const HistoriaRoute = HistoriaRouteImport.update({
   path: '/historia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VideosRoute = VideosRouteImport.update({
-  id: '/videos',
-  path: '/videos',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -57,19 +56,14 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
   path: '/admin/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin/login',
-  path: '/admin/login',
+const EmprendedoresIndexRoute = EmprendedoresIndexRouteImport.update({
+  id: '/emprendedores/',
+  path: '/emprendedores/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EventosIndexRoute = EventosIndexRouteImport.update({
-  id: '/eventos/',
-  path: '/eventos/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventosSlugRoute = EventosSlugRouteImport.update({
-  id: '/eventos/$slug',
-  path: '/eventos/$slug',
+const EmprendedoresSlugRoute = EmprendedoresSlugRouteImport.update({
+  id: '/emprendedores/$slug',
+  path: '/emprendedores/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NoticiasIndexRoute = NoticiasIndexRouteImport.update({
@@ -85,104 +79,97 @@ const NoticiasSlugRoute = NoticiasSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
+  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
-  '/videos': typeof VideosRoute
+  '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/eventos/$slug': typeof EventosSlugRoute
+  '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin/': typeof AdminIndexRoute
-  '/eventos/': typeof EventosIndexRoute
+  '/emprendedores/': typeof EmprendedoresIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
+  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
-  '/videos': typeof VideosRoute
+  '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/eventos/$slug': typeof EventosSlugRoute
+  '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin': typeof AdminIndexRoute
-  '/eventos': typeof EventosIndexRoute
+  '/emprendedores': typeof EmprendedoresIndexRoute
   '/noticias': typeof NoticiasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/colaboradores': typeof ColaboradoresRoute
   '/contacto': typeof ContactoRoute
+  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
-  '/videos': typeof VideosRoute
+  '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/eventos/$slug': typeof EventosSlugRoute
+  '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin/': typeof AdminIndexRoute
-  '/eventos/': typeof EventosIndexRoute
+  '/emprendedores/': typeof EmprendedoresIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/colaboradores'
     | '/contacto'
+    | '/economicos'
     | '/historia'
-    | '/videos'
+    | '/login'
     | '/admin/$'
-    | '/admin/login'
-    | '/eventos/$slug'
+    | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin/'
-    | '/eventos/'
+    | '/emprendedores/'
     | '/noticias/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/colaboradores'
     | '/contacto'
+    | '/economicos'
     | '/historia'
-    | '/videos'
+    | '/login'
     | '/admin/$'
-    | '/admin/login'
-    | '/eventos/$slug'
+    | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin'
-    | '/eventos'
+    | '/emprendedores'
     | '/noticias'
   id:
     | '__root__'
     | '/'
-    | '/colaboradores'
     | '/contacto'
+    | '/economicos'
     | '/historia'
-    | '/videos'
+    | '/login'
     | '/admin/$'
-    | '/admin/login'
-    | '/eventos/$slug'
+    | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin/'
-    | '/eventos/'
+    | '/emprendedores/'
     | '/noticias/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ColaboradoresRoute: typeof ColaboradoresRoute
   ContactoRoute: typeof ContactoRoute
+  EconomicosRoute: typeof EconomicosRoute
   HistoriaRoute: typeof HistoriaRoute
-  VideosRoute: typeof VideosRoute
+  LoginRoute: typeof LoginRoute
   AdminSplatRoute: typeof AdminSplatRoute
-  AdminLoginRoute: typeof AdminLoginRoute
-  EventosSlugRoute: typeof EventosSlugRoute
+  EmprendedoresSlugRoute: typeof EmprendedoresSlugRoute
   NoticiasSlugRoute: typeof NoticiasSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
-  EventosIndexRoute: typeof EventosIndexRoute
+  EmprendedoresIndexRoute: typeof EmprendedoresIndexRoute
   NoticiasIndexRoute: typeof NoticiasIndexRoute
 }
 
@@ -195,18 +182,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/colaboradores': {
-      id: '/colaboradores'
-      path: '/colaboradores'
-      fullPath: '/colaboradores'
-      preLoaderRoute: typeof ColaboradoresRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/contacto': {
       id: '/contacto'
       path: '/contacto'
       fullPath: '/contacto'
       preLoaderRoute: typeof ContactoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/economicos': {
+      id: '/economicos'
+      path: '/economicos'
+      fullPath: '/economicos'
+      preLoaderRoute: typeof EconomicosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/historia': {
@@ -216,11 +203,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoriaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/videos': {
-      id: '/videos'
-      path: '/videos'
-      fullPath: '/videos'
-      preLoaderRoute: typeof VideosRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -237,25 +224,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/login': {
-      id: '/admin/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
+    '/emprendedores/': {
+      id: '/emprendedores/'
+      path: '/emprendedores'
+      fullPath: '/emprendedores/'
+      preLoaderRoute: typeof EmprendedoresIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/eventos/': {
-      id: '/eventos/'
-      path: '/eventos'
-      fullPath: '/eventos/'
-      preLoaderRoute: typeof EventosIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/eventos/$slug': {
-      id: '/eventos/$slug'
-      path: '/eventos/$slug'
-      fullPath: '/eventos/$slug'
-      preLoaderRoute: typeof EventosSlugRouteImport
+    '/emprendedores/$slug': {
+      id: '/emprendedores/$slug'
+      path: '/emprendedores/$slug'
+      fullPath: '/emprendedores/$slug'
+      preLoaderRoute: typeof EmprendedoresSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/noticias/': {
@@ -277,16 +257,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ColaboradoresRoute: ColaboradoresRoute,
   ContactoRoute: ContactoRoute,
+  EconomicosRoute: EconomicosRoute,
   HistoriaRoute: HistoriaRoute,
-  VideosRoute: VideosRoute,
+  LoginRoute: LoginRoute,
   AdminSplatRoute: AdminSplatRoute,
-  AdminLoginRoute: AdminLoginRoute,
-  EventosSlugRoute: EventosSlugRoute,
+  EmprendedoresSlugRoute: EmprendedoresSlugRoute,
   NoticiasSlugRoute: NoticiasSlugRoute,
   AdminIndexRoute: AdminIndexRoute,
-  EventosIndexRoute: EventosIndexRoute,
+  EmprendedoresIndexRoute: EmprendedoresIndexRoute,
   NoticiasIndexRoute: NoticiasIndexRoute,
 }
 export const routeTree = rootRouteImport
