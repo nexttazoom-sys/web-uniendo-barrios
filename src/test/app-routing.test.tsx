@@ -101,12 +101,14 @@ describe("Community helpers & hybrid CMS", () => {
     const seed = createSeedStore();
     expect(seed.content.banners.length).toBeGreaterThanOrEqual(2);
     expect(seed.content.banners.some((b) => b.title.includes("Cursos y Talleres 2027"))).toBe(false);
-    expect(seed.content.events.length).toBeGreaterThanOrEqual(1);
+    expect(seed.content.events.some((e) => e.slug === "rescatando-la-memoria-de-paipote")).toBe(
+      false,
+    );
     expect(seed.content.collaborators.length).toBeGreaterThanOrEqual(2);
 
     const content = await fetchPublicContent();
     expect(content.banners.length).toBeGreaterThanOrEqual(1);
-    expect(content.events[0]?.slug).toBe("rescatando-la-memoria-de-paipote");
+    expect(content.news[0]?.slug).toBe("un-encuentro-con-la-memoria");
   });
 
   it("rejects invalid login attempts with generic error message", async () => {

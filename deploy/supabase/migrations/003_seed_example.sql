@@ -10,7 +10,7 @@ SELECT * FROM (
       'Rescatando la memoria de Paipote',
       'ENCUENTRO COMUNITARIO',
       'Conociendo y rescatando la memoria, la historia y la identidad de Paipote. Juntos reconociéndolos en la historia.',
-      '/eventos/rescatando-la-memoria-de-paipote',
+      '/eventos',
       '',
       '/images/afiche-paipote.jpg',
       'published',
@@ -30,22 +30,6 @@ SELECT * FROM (
     )
 ) AS v(title, label, body, link, emoji, image, status, publish_at, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.banners);
-
-INSERT INTO public.events (title, slug, body, category, event_date, event_time, location, image, sponsors, status, publish_at)
-VALUES (
-  'Rescatando la memoria de Paipote',
-  'rescatando-la-memoria-de-paipote',
-  'Conociendo y rescatando la memoria, la historia y la identidad de Paipote. Juntos reconociéndolos en la historia. Te esperamos para compartir un encuentro comunitario.',
-  'Encuentro comunitario',
-  '2026-12-28',
-  '19:00',
-  'Centro Comunitario, Paipote',
-  '/images/afiche-paipote.jpg',
-  'Kinross',
-  'published',
-  '2026-01-01T12:00:00Z'
-)
-ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO public.news (title, slug, body, category, image, status, publish_at)
 VALUES (
