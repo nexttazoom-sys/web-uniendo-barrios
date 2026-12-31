@@ -1,1 +1,0 @@
-import{t as e}from"./vendor-react-VZnIVrcg.js";import{t}from"./content-DVNDN898.js";import{t as n}from"./index-Bv1swVde.js";var r=e();function i(){return(0,r.jsx)(t,{...n.useLoaderData(),type:`news`})}export{i as component};
