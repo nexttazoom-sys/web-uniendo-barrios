@@ -108,8 +108,9 @@ function EconomicosPortal() {
 
   const featuredAds = allAds.filter((a) => a.is_featured);
 
-  const filteredAds = allAds
+  const filteredRegularAds = allAds
     .filter((ad) => {
+      if (ad.is_featured) return false;
       if (activeCategory && ad.category_id !== activeCategory.id) return false;
       if (search.sector && ad.sector !== search.sector) return false;
       if (q) {
@@ -152,9 +153,9 @@ function EconomicosPortal() {
 
   const hasFilters = Boolean(q || search.categoria || search.sector);
   const ADS_PER_PAGE = 12;
-  const totalPages = Math.ceil(filteredAds.length / ADS_PER_PAGE) || 1;
+  const totalPages = Math.ceil(filteredRegularAds.length / ADS_PER_PAGE) || 1;
   const currentPage = Math.max(1, Math.min(totalPages, search.pagina ?? 1));
-  const paginatedAds = filteredAds.slice(
+  const paginatedAds = filteredRegularAds.slice(
     (currentPage - 1) * ADS_PER_PAGE,
     currentPage * ADS_PER_PAGE,
   );
@@ -375,8 +376,8 @@ function EconomicosPortal() {
           />
         ) : (
           <>
-            {/* SECCIÓN DESTACADOS */}
-            {!hasFilters && currentPage === 1 && featuredAds.length > 0 && (
+            {/* SECCIÓN DESTACADOS (SIEMPRE FIJA ARRIBA, SIN REPETIRSE ABAJO) */}
+            {featuredAds.length > 0 && (
               <section className="eco-featured-section" aria-label="Avisos destacados">
                 <div className="eco-section-head">
                   <span className="eco-featured-label">★ DESTACADOS POR UNIENDO BARRIOS</span>
@@ -396,12 +397,12 @@ function EconomicosPortal() {
               </section>
             )}
 
-            {/* GRILLA PRINCIPAL DE AVISOS */}
+            {/* GRILLA PRINCIPAL DE AVISOS (EXCLUSIVAMENTE AVISOS NO DESTACADOS) */}
             <section aria-label="Listado de avisos económicos">
               <div className="eco-list-header">
                 <h2>
                   {activeCategory ? activeCategory.name.toUpperCase() : "TODOS LOS AVISOS"}{" "}
-                  <em>({filteredAds.length})</em>
+                  <em>({filteredRegularAds.length})</em>
                 </h2>
                 {hasFilters && (
                   <button
@@ -422,7 +423,7 @@ function EconomicosPortal() {
 
               {portalQuery.isPending ? (
                 <p className="empty-note">Cargando clasificados locales…</p>
-              ) : filteredAds.length === 0 ? (
+              ) : filteredRegularAds.length === 0 ? (
                 <div className="empty-feature-card">
                   <h2>NO ENCONTRAMOS AVISOS CON ESOS FILTROS</h2>
                   <p>
@@ -449,7 +450,7 @@ function EconomicosPortal() {
                       />
                     ))}
                   </div>
-                  {filteredAds.length > ADS_PER_PAGE && (
+                  {filteredRegularAds.length > ADS_PER_PAGE && (
                     <div className="pagination" aria-label="Paginación de avisos">
                       {currentPage > 1 && (
                         <button
