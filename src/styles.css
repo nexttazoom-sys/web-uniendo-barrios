@@ -3476,23 +3476,23 @@ h2 {
 .eco-featured-section {
   background: #f6f7ee;
   border: 2px solid #111111;
-  border-radius: 26px;
-  padding: 24px;
-  margin-bottom: 36px;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 28px;
 }
 
 .eco-section-head {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .eco-featured-label {
   display: inline-block;
   background: #111111;
   color: #ffeb00;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
 }
 
@@ -3502,11 +3502,11 @@ h2 {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .eco-list-header h2 {
-  font-size: clamp(26px, 3.5vw, 38px);
+  font-size: clamp(24px, 3vw, 34px);
 }
 
 .eco-list-header h2 em {
@@ -3516,41 +3516,47 @@ h2 {
 
 .eco-ads-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .eco-featured-grid {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 310px));
+  gap: 16px;
 }
 
 .eco-ad-card {
   display: flex;
   flex-direction: column;
   border: 1.5px solid var(--border);
-  border-radius: 22px;
+  border-radius: 16px;
   background: #ffffff;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(17, 17, 17, 0.05);
+  box-shadow: 0 6px 16px rgba(17, 17, 17, 0.05);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .eco-ad-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(17, 17, 17, 0.1);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(17, 17, 17, 0.1);
 }
 
 .eco-ad-card.is-featured {
   border: 2px solid #111111;
-  box-shadow: 0 6px 0 #ffeb00;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 #ffeb00;
 }
 
 .eco-ad-media {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   background: #f6f7ee;
   overflow: hidden;
+}
+
+.eco-ad-card:not(.is-featured) .eco-ad-media {
+  aspect-ratio: 16 / 8.5;
 }
 
 .eco-ad-media img {
@@ -3567,43 +3573,48 @@ h2 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 5px;
   background: linear-gradient(135deg, #111111 0%, #24261c 100%);
   color: #ffeb00;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 
+.eco-ad-card:not(.is-featured) .eco-ad-placeholder svg {
+  width: 26px;
+  height: 26px;
+}
+
 .eco-cat-pill {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 8px;
+  left: 8px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   background: rgba(17, 17, 17, 0.88);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
 }
 
 .eco-featured-pill {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 10px;
+  right: 10px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   background: #ffeb00;
   color: #111111;
   border: 1.5px solid #111111;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
 }
 
@@ -3612,56 +3623,82 @@ h2 {
 }
 
 .eco-ad-body {
-  padding: 18px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   flex: 1;
+}
+
+.eco-ad-card.is-featured .eco-ad-body {
+  padding: 14px;
+  gap: 8px;
 }
 
 .eco-ad-price-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .eco-price {
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 800;
   color: #111111;
   letter-spacing: -0.02em;
 }
 
+.eco-ad-card.is-featured .eco-price {
+  font-size: 19px;
+}
+
 .eco-price.is-negotiable {
-  font-size: 16px;
+  font-size: 12px;
   background: #f6f7ee;
   border: 1px solid #a3b800;
   color: #111111;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
+}
+
+.eco-ad-card.is-featured .eco-price.is-negotiable {
+  font-size: 14px;
+  padding: 3px 9px;
 }
 
 .eco-sector-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  gap: 3px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #111111;
   background: #f6f7ee;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
+}
+
+.eco-ad-card.is-featured .eco-sector-tag {
+  font-size: 11.5px;
 }
 
 .eco-ad-body h3 {
   font-family: var(--font-sans);
   font-weight: 800;
-  font-size: 18px;
-  line-height: 1.3;
+  font-size: 14px;
+  line-height: 1.28;
   color: #111111;
   margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.eco-ad-card.is-featured .eco-ad-body h3 {
+  font-size: 16px;
 }
 
 .eco-ad-body h3 a:hover {
@@ -3671,33 +3708,42 @@ h2 {
 }
 
 .eco-ad-excerpt {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--muted-foreground);
   margin: 0;
   flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.eco-ad-card.is-featured .eco-ad-excerpt {
+  font-size: 13px;
+  -webkit-line-clamp: 3;
 }
 
 .eco-ad-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted-foreground);
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
 
 .eco-ad-meta > span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .eco-detail-link {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   font-weight: 700;
   color: #111111;
 }
@@ -3710,17 +3756,23 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   background: #25d366;
   color: #111111;
   font-weight: 800;
-  font-size: 14px;
-  padding: 12px 16px;
+  font-size: 12px;
+  padding: 8px 12px;
   border-radius: 999px;
   border: 1.5px solid #111111;
-  box-shadow: 0 3px 0 #111111;
+  box-shadow: 0 2px 0 #111111;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.eco-ad-card.is-featured .eco-whatsapp-btn {
+  font-size: 13px;
+  padding: 10px 14px;
+  box-shadow: 0 3px 0 #111111;
 }
 
 .eco-whatsapp-btn:hover {
@@ -4009,6 +4061,12 @@ h2 {
   flex-shrink: 0;
 }
 
+@media (max-width: 1080px) {
+  .eco-ads-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .eco-search-bar {
     grid-template-columns: 1fr;
@@ -4016,13 +4074,17 @@ h2 {
   .eco-ads-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .eco-featured-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
   .eco-hero-cta {
     align-items: flex-start;
   }
 }
 
-@media (max-width: 640px) {
-  .eco-ads-grid {
+@media (max-width: 560px) {
+  .eco-ads-grid,
+  .eco-featured-grid {
     grid-template-columns: 1fr;
   }
   .eco-modal-card {
