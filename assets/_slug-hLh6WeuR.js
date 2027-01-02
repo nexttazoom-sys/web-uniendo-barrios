@@ -1,1 +1,0 @@
-import{t as e}from"./vendor-react-VZnIVrcg.js";import{t}from"./content-Cbl2LCDL.js";import{r as n}from"./index-C9j6IRXL.js";var r=e();function i(){return(0,r.jsx)(t,{...n.useLoaderData(),type:`entrepreneurs`})}export{i as component};
