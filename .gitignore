@@ -13,6 +13,14 @@ lerna-debug.log*
 !.env.example
 !.env.deploy.example
 
+# Server SQL runtime data & private OAuth/DB configs
+public/api/google-config.php
+public/api/db-config.php
+public/api/data/*.sqlite*
+public/api/data/secret.key
+public/uploads/cms-*
+public/uploads/economicos/
+
 # Dependencies and build outputs
 node_modules
 dist

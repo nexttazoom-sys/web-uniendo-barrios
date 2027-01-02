@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { hasActiveAdminSession } from "@/lib/cms";
 import { SITE_CONFIG } from "@/config/site";
 import { slugify } from "@/lib/community";
-import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
 export const ECONOMIC_SECTORS = [
   "Estación Paipote",
@@ -66,7 +64,7 @@ export type EconomicAdReport = {
 };
 
 export type EconomicPortalData = {
-  mode: "supabase" | "local";
+  mode: "server-sql" | "local";
   categories: EconomicCategory[];
   ads: EconomicAd[];
   reports: EconomicAdReport[];
@@ -82,6 +80,43 @@ function getStorage(): Storage | null {
     return s;
   } catch {
     return null;
+  }
+}
+
+function apiUrl(query: string): string {
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+  return `${base}/api/economicos.php?${query}`;
+}
+
+export function googleLoginRedirectUrl(): string {
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+  return `${base}/api/auth-google.php`;
+}
+
+async function fetchApiJson<T>(
+  query: string,
+  init?: RequestInit,
+): Promise<{ available: true; status: number; data: T } | { available: false }> {
+  if (typeof window === "undefined" || typeof fetch !== "function") {
+    return { available: false };
+  }
+  try {
+    const res = await fetch(apiUrl(query), {
+      credentials: "include",
+      ...init,
+      headers: {
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(init?.headers ?? {}),
+      },
+    });
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return { available: false };
+    }
+    const data = (await res.json()) as T;
+    return { available: true, status: res.status, data };
+  } catch {
+    return { available: false };
   }
 }
 
@@ -149,7 +184,7 @@ export function createSeedEconomicos(): Omit<EconomicPortalData, "mode"> {
       },
       {
         id: "ad-servicios-gasfiteria",
-        user_id: "seed-vecino-1",
+        user_id: "seed-admin",
         category_id: "cat-servicios",
         title: "Gasfitería y reparaciones domiciliarias en Paipote y Copiapó",
         description:
@@ -163,11 +198,11 @@ export function createSeedEconomicos(): Omit<EconomicPortalData, "mode"> {
         expires_at: expires,
         created_at: daysAgo(2),
         updated_at: daysAgo(2),
-        author_name: "Servicios Comunitarios Paipote",
+        author_name: "Agrupación Uniendo Barrios",
       },
       {
         id: "ad-flete-regional",
-        user_id: "seed-vecino-2",
+        user_id: "seed-admin",
         category_id: "cat-vehiculos",
         title: "Fletes y traslados Copiapó – Estación Paipote – Tierra Amarilla",
         description:
@@ -181,11 +216,11 @@ export function createSeedEconomicos(): Omit<EconomicPortalData, "mode"> {
         expires_at: expires,
         created_at: daysAgo(3),
         updated_at: daysAgo(3),
-        author_name: "Transportes Locales Atacama",
+        author_name: "Agrupación Uniendo Barrios",
       },
       {
         id: "ad-panaderia-tierra-amarilla",
-        user_id: "seed-vecino-3",
+        user_id: "seed-admin",
         category_id: "cat-emprendimientos",
         title: "Pan amasado y empanadas caseras a pedido los fines de semana",
         description:
@@ -199,7 +234,7 @@ export function createSeedEconomicos(): Omit<EconomicPortalData, "mode"> {
         expires_at: expires,
         created_at: daysAgo(4),
         updated_at: daysAgo(4),
-        author_name: "Sabores de Barrio",
+        author_name: "Agrupación Uniendo Barrios",
       },
     ],
     reports: [],
@@ -215,9 +250,10 @@ function readLocalEconomicos(): Omit<EconomicPortalData, "mode"> {
     const parsed = JSON.parse(raw) as Partial<Omit<EconomicPortalData, "mode">>;
     const seed = createSeedEconomicos();
     return {
-      categories: Array.isArray(parsed.categories) && parsed.categories.length
-        ? parsed.categories
-        : seed.categories,
+      categories:
+        Array.isArray(parsed.categories) && parsed.categories.length
+          ? parsed.categories
+          : seed.categories,
       ads: Array.isArray(parsed.ads) ? parsed.ads : seed.ads,
       reports: Array.isArray(parsed.reports) ? parsed.reports : [],
     };
@@ -288,87 +324,34 @@ export const economicAdFormSchema = z.object({
 
 export type EconomicAdFormPayload = z.input<typeof economicAdFormSchema>;
 
-// ===== GOOGLE OAUTH (GMAIL) AUTHENTICATION =====
+// ===== GOOGLE OAUTH (GMAIL) DIRECTO EN EL SERVIDOR =====
 
-export async function getGoogleUserProfile(): Promise<EconomicUserProfile | null> {
-  const sb = getSupabaseClient();
-  if (!sb) return null;
-
-  const { data: sessionData } = await sb.auth.getSession();
-  const user = sessionData.session?.user;
-  if (!user) return null;
-
-  const { data: profile } = await sb
-    .from("profiles")
-    .select("id, email, full_name, avatar_url, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  const meta = user.user_metadata as Record<string, unknown> | undefined;
-  const fallbackName =
-    (typeof meta?.["full_name"] === "string" && meta["full_name"]) ||
-    (typeof meta?.["name"] === "string" && meta["name"]) ||
-    user.email?.split("@")[0] ||
-    "Vecino";
-  const fallbackAvatar =
-    (typeof meta?.["avatar_url"] === "string" && meta["avatar_url"]) ||
-    (typeof meta?.["picture"] === "string" && meta["picture"]) ||
-    null;
-
-  return {
-    id: user.id,
-    email: profile?.email ?? user.email ?? "",
-    full_name: profile?.full_name || fallbackName,
-    avatar_url: profile?.avatar_url ?? fallbackAvatar,
-    role: profile?.role === "admin" ? "admin" : "usuario",
-  };
-}
-
-export async function signInWithGmail(redirectPath = "/economicos"): Promise<{
-  ok: boolean;
-  error?: string;
+export async function getGoogleAuthState(): Promise<{
+  user: EconomicUserProfile | null;
+  googleOAuthConfigured: boolean;
 }> {
-  const sb = getSupabaseClient();
-  if (!sb) {
+  const api = await fetchApiJson<{
+    ok: boolean;
+    user?: EconomicUserProfile | null;
+    google_oauth_configured?: boolean;
+  }>("action=me", { method: "GET" });
+
+  if (api.available && api.data.ok) {
     return {
-      ok: false,
-      error:
-        "Para activar el inicio de sesión con Gmail primero conecta tu proyecto de Supabase y Google OAuth en .env.",
+      user: api.data.user ?? null,
+      googleOAuthConfigured: Boolean(api.data.google_oauth_configured),
     };
   }
-
-  const redirectTo =
-    typeof window !== "undefined" ? `${window.location.origin}${redirectPath}` : undefined;
-
-  const { error } = await sb.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      ...(redirectTo ? { redirectTo } : {}),
-      queryParams: {
-        prompt: "select_account",
-      },
-    },
-  });
-
-  if (error) {
-    return { ok: false, error: "No pudimos iniciar sesión con Google. Inténtalo nuevamente." };
-  }
-  return { ok: true };
+  return { user: null, googleOAuthConfigured: false };
 }
 
 export async function signOutGmail(): Promise<void> {
-  const sb = getSupabaseClient();
-  if (sb) {
-    await sb.auth.signOut();
-  }
+  await fetchApiJson("action=logout", { method: "POST" });
 }
 
-// ===== IMAGE UPLOAD TO BUCKET 'economicos' =====
+// ===== SUBIDA DE IMÁGENES AL SERVIDOR (/uploads/economicos/) =====
 
-export async function uploadEconomicAdImage(
-  file: File,
-  userId: string,
-): Promise<{ url: string }> {
+export async function uploadEconomicAdImage(file: File): Promise<{ url: string }> {
   const allowed = ["image/jpeg", "image/png", "image/webp"];
   if (!allowed.includes(file.type)) {
     throw new Error("Solo se permiten imágenes JPG, PNG o WebP.");
@@ -378,16 +361,19 @@ export async function uploadEconomicAdImage(
   }
 
   const optimized = await compressEconomicImage(file, 1280);
-  const sb = getSupabaseClient();
-  if (sb) {
-    const cleanName = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${optimized.ext}`;
-    const objectPath = `${userId}/${cleanName}`;
-    const { error } = await sb.storage
-      .from("economicos")
-      .upload(objectPath, optimized.blob, { upsert: false, contentType: optimized.contentType });
-    if (error) throw new Error("No pudimos subir la imagen a Storage.");
-    const { data } = sb.storage.from("economicos").getPublicUrl(objectPath);
-    return { url: data.publicUrl };
+  const form = new FormData();
+  form.append("file", optimized.blob, `aviso.${optimized.ext}`);
+
+  const api = await fetchApiJson<{ ok: boolean; url?: string; error?: string }>(
+    "action=upload_image",
+    { method: "POST", body: form },
+  );
+
+  if (api.available) {
+    if (!api.data.ok || !api.data.url) {
+      throw new Error(api.data.error ?? "No pudimos subir la imagen al servidor.");
+    }
+    return { url: api.data.url };
   }
 
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -447,77 +433,39 @@ async function compressEconomicImage(
   });
 }
 
-// ===== PUBLIC & USER QUERIES =====
-
-type RawAdRow = Omit<EconomicAd, "author_name" | "author_avatar"> & {
-  profiles?: { full_name?: string | null; avatar_url?: string | null } | null;
-};
-
-function mapAdRow(row: RawAdRow): EconomicAd {
-  return {
-    id: row.id,
-    user_id: row.user_id,
-    category_id: row.category_id,
-    title: row.title,
-    description: row.description,
-    price: row.price === null || row.price === undefined ? null : Number(row.price),
-    sector: row.sector,
-    contact_phone: row.contact_phone,
-    images: Array.isArray(row.images) ? row.images : [],
-    status: row.status,
-    is_featured: Boolean(row.is_featured),
-    expires_at: row.expires_at,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-    author_name: row.profiles?.full_name || "Vecino de la comunidad",
-    author_avatar: row.profiles?.avatar_url ?? null,
-  };
-}
+// ===== CONSULTAS PÚBLICAS Y DE USUARIO =====
 
 export async function fetchPublicEconomicos(): Promise<{
-  mode: "supabase" | "local";
+  mode: "server-sql" | "local";
   categories: EconomicCategory[];
   ads: EconomicAd[];
 }> {
-  const sb = getSupabaseClient();
-  if (sb) {
-    try {
-      const [{ data: cats, error: catErr }, { data: ads, error: adErr }] = await Promise.all([
-        sb.from("economic_categories").select("*").order("sort_order").order("name"),
-        sb
-          .from("economic_ads")
-          .select("*, profiles(full_name, avatar_url)")
-          .eq("status", "aprobado")
-          .gt("expires_at", new Date().toISOString())
-          .order("is_featured", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(200),
-      ]);
-      if (!catErr && !adErr) {
-        return {
-          mode: "supabase",
-          categories: (cats ?? []) as EconomicCategory[],
-          ads: ((ads ?? []) as RawAdRow[]).map(mapAdRow),
-        };
-      }
-    } catch {
-      // Fall back to local store if tables are not migrated yet
-    }
+  const api = await fetchApiJson<{
+    ok: boolean;
+    categories?: EconomicCategory[];
+    ads?: EconomicAd[];
+  }>("action=public", { method: "GET" });
+
+  if (api.available && api.data.ok) {
+    return {
+      mode: "server-sql",
+      categories: api.data.categories ?? [],
+      ads: api.data.ads ?? [],
+    };
   }
 
   const local = readLocalEconomicos();
   const nowMs = Date.now();
-  const publicAds = local.ads
-    .filter((a) => a.status === "aprobado" && Date.parse(a.expires_at) > nowMs)
-    .sort(
-      (a, b) =>
-        Number(b.is_featured) - Number(a.is_featured) ||
-        Date.parse(b.created_at) - Date.parse(a.created_at),
-    );
   return {
     mode: "local",
     categories: [...local.categories].sort((a, b) => a.sort_order - b.sort_order),
-    ads: publicAds,
+    ads: local.ads
+      .filter((a) => a.status === "aprobado" && Date.parse(a.expires_at) > nowMs)
+      .sort(
+        (a, b) =>
+          Number(b.is_featured) - Number(a.is_featured) ||
+          Date.parse(b.created_at) - Date.parse(a.created_at),
+      ),
   };
 }
 
@@ -526,121 +474,82 @@ export async function fetchEconomicAdById(id: string): Promise<{
   categories: EconomicCategory[];
   related: EconomicAd[];
 }> {
-  const data = await fetchPublicEconomicos();
-  let ad = data.ads.find((a) => a.id === id) ?? null;
+  const api = await fetchApiJson<{
+    ok: boolean;
+    ad?: EconomicAd | null;
+    categories?: EconomicCategory[];
+    related?: EconomicAd[];
+  }>(`action=detail&id=${encodeURIComponent(id)}`, { method: "GET" });
 
-  if (!ad) {
-    const sb = getSupabaseClient();
-    if (sb) {
-      try {
-        const { data: row } = await sb
-          .from("economic_ads")
-          .select("*, profiles(full_name, avatar_url)")
-          .eq("id", id)
-          .maybeSingle();
-        if (row) ad = mapAdRow(row as RawAdRow);
-      } catch {
-        // Ignore
-      }
-    }
+  if (api.available && api.data.ok) {
+    return {
+      ad: api.data.ad ?? null,
+      categories: api.data.categories ?? [],
+      related: api.data.related ?? [],
+    };
   }
 
+  const data = await fetchPublicEconomicos();
+  const ad = data.ads.find((a) => a.id === id) ?? null;
   const related = ad
-    ? data.ads.filter((item) => item.id !== ad.id && item.category_id === ad.category_id).slice(0, 3)
+    ? data.ads
+        .filter((item) => item.id !== ad.id && item.category_id === ad.category_id)
+        .slice(0, 3)
     : [];
-
   return { ad, categories: data.categories, related };
 }
 
-export async function fetchMyEconomicAds(userId: string): Promise<EconomicAd[]> {
-  const sb = getSupabaseClient();
-  if (!sb) return [];
-
-  const { data, error } = await sb
-    .from("economic_ads")
-    .select("*, profiles(full_name, avatar_url)")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) throw new Error("No pudimos cargar tus avisos.");
-  return ((data ?? []) as RawAdRow[]).map(mapAdRow);
+export async function fetchMyEconomicAds(): Promise<EconomicAd[]> {
+  const api = await fetchApiJson<{ ok: boolean; ads?: EconomicAd[] }>("action=my_ads", {
+    method: "GET",
+  });
+  if (api.available && api.data.ok) {
+    return api.data.ads ?? [];
+  }
+  return [];
 }
 
 export async function saveUserEconomicAd(input: {
   id?: string;
-  userId: string;
   payload: EconomicAdFormPayload;
   asAdmin?: boolean;
 }): Promise<{ ok: true }> {
   const parsed = economicAdFormSchema.parse(input.payload);
-  const sb = getSupabaseClient();
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=save_ad", {
+    method: "POST",
+    body: JSON.stringify({
+      ...(input.id ? { id: input.id } : {}),
+      ...parsed,
+    }),
+  });
 
-  if (sb && (!input.asAdmin || (await hasActiveAdminSession())?.mode === "supabase")) {
-    const row = {
-      category_id: parsed.category_id,
-      title: parsed.title,
-      description: parsed.description,
-      price: parsed.price,
-      sector: parsed.sector,
-      contact_phone: parsed.contact_phone,
-      images: parsed.images.slice(0, 3),
-    };
-
-    const res = input.id
-      ? await sb.from("economic_ads").update(row).eq("id", input.id)
-      : await sb.from("economic_ads").insert({
-          ...row,
-          user_id: input.userId,
-          status: input.asAdmin ? "aprobado" : "pendiente",
-          is_featured: false,
-        });
-
-    if (res.error) {
-      throw new Error("No pudimos guardar el aviso. Revisa los campos e inténtalo nuevamente.");
+  if (api.available) {
+    if (!api.data.ok) {
+      throw new Error(api.data.error ?? "No pudimos guardar el aviso.");
     }
     return { ok: true };
   }
 
-  // Local mode (admin creation/editing without Supabase connected)
+  // Fallback local solo para desarrollo sin PHP
   const local = readLocalEconomicos();
   const nowIso = new Date().toISOString();
   const expiresIso = new Date(Date.now() + 30 * 86_400_000).toISOString();
-
   if (input.id) {
     local.ads = local.ads.map((a) =>
-      a.id === input.id
-        ? {
-            ...a,
-            category_id: parsed.category_id,
-            title: parsed.title,
-            description: parsed.description,
-            price: parsed.price,
-            sector: parsed.sector,
-            contact_phone: parsed.contact_phone,
-            images: parsed.images.slice(0, 3),
-            updated_at: nowIso,
-          }
-        : a,
+      a.id === input.id ? { ...a, ...parsed, updated_at: nowIso } : a,
     );
   } else {
     local.ads = [
       {
         id: crypto.randomUUID(),
-        user_id: input.userId,
-        category_id: parsed.category_id,
-        title: parsed.title,
-        description: parsed.description,
-        price: parsed.price,
-        sector: parsed.sector,
-        contact_phone: parsed.contact_phone,
-        images: parsed.images.slice(0, 3),
+        user_id: "local-admin",
+        ...parsed,
         status: input.asAdmin ? "aprobado" : "pendiente",
         is_featured: false,
         expires_at: expiresIso,
         created_at: nowIso,
         updated_at: nowIso,
-        author_name: input.asAdmin ? "Administración Uniendo Barrios" : "Vecino",
+        author_name: "Administración Uniendo Barrios",
       },
       ...local.ads,
     ];
@@ -650,10 +559,12 @@ export async function saveUserEconomicAd(input: {
 }
 
 export async function updateUserAdStatus(id: string, status: "pausado" | "aprobado"): Promise<void> {
-  const sb = getSupabaseClient();
-  if (sb) {
-    const { error } = await sb.from("economic_ads").update({ status }).eq("id", id);
-    if (error) throw new Error("No pudimos cambiar el estado del aviso.");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=user_status", {
+    method: "POST",
+    body: JSON.stringify({ id, status }),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos actualizar el estado.");
     return;
   }
   const local = readLocalEconomicos();
@@ -664,10 +575,12 @@ export async function updateUserAdStatus(id: string, status: "pausado" | "aproba
 }
 
 export async function deleteUserEconomicAd(id: string): Promise<void> {
-  const sb = getSupabaseClient();
-  if (sb) {
-    const { error } = await sb.from("economic_ads").delete().eq("id", id);
-    if (error) throw new Error("No pudimos eliminar el aviso.");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=delete_ad", {
+    method: "POST",
+    body: JSON.stringify({ id }),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos eliminar el aviso.");
     return;
   }
   const local = readLocalEconomicos();
@@ -680,29 +593,21 @@ export async function reportEconomicAd(input: {
   reason: string;
   details?: string;
 }): Promise<{ ok: true }> {
-  const reason = input.reason.trim();
-  const details = (input.details ?? "").trim().slice(0, 1000);
-  if (reason.length < 3) throw new Error("Selecciona un motivo para el reporte.");
-
-  const sb = getSupabaseClient();
-  if (sb) {
-    const { data: sessionData } = await sb.auth.getSession();
-    const { error } = await sb.from("economic_ad_reports").insert({
-      ad_id: input.adId,
-      reason,
-      details,
-      reporter_id: sessionData.session?.user?.id ?? null,
-    });
-    if (!error) return { ok: true };
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=report", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos enviar el reporte.");
+    return { ok: true };
   }
-
   const local = readLocalEconomicos();
   local.reports = [
     {
       id: crypto.randomUUID(),
       ad_id: input.adId,
-      reason,
-      details,
+      reason: input.reason,
+      details: input.details ?? "",
       created_at: new Date().toISOString(),
     },
     ...local.reports,
@@ -711,36 +616,25 @@ export async function reportEconomicAd(input: {
   return { ok: true };
 }
 
-// ===== ADMIN MODERATION & CATEGORY MANAGEMENT =====
+// ===== MODERACIÓN ADMIN =====
 
 export async function fetchAdminEconomicos(): Promise<EconomicPortalData> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
+  const api = await fetchApiJson<{
+    ok: boolean;
+    categories?: EconomicCategory[];
+    ads?: EconomicAd[];
+    reports?: EconomicAdReport[];
+    error?: string;
+  }>("action=admin_list", { method: "GET" });
 
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const [{ data: cats, error: catErr }, { data: ads, error: adErr }, { data: reps }] =
-      await Promise.all([
-        sb.from("economic_categories").select("*").order("sort_order").order("name"),
-        sb
-          .from("economic_ads")
-          .select("*, profiles(full_name, avatar_url)")
-          .order("created_at", { ascending: false })
-          .limit(200),
-        sb
-          .from("economic_ad_reports")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(100),
-      ]);
-    if (!catErr && !adErr) {
-      return {
-        mode: "supabase",
-        categories: (cats ?? []) as EconomicCategory[],
-        ads: ((ads ?? []) as RawAdRow[]).map(mapAdRow),
-        reports: (reps ?? []) as EconomicAdReport[],
-      };
-    }
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "Acceso restringido.");
+    return {
+      mode: "server-sql",
+      categories: api.data.categories ?? [],
+      ads: api.data.ads ?? [],
+      reports: api.data.reports ?? [],
+    };
   }
 
   const local = readLocalEconomicos();
@@ -757,42 +651,23 @@ export async function adminModerateEconomicAd(input: {
   status?: EconomicAdStatus;
   is_featured?: boolean;
 }): Promise<void> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const patch: Partial<Pick<EconomicAd, "status" | "is_featured">> = {};
-  if (input.status !== undefined) patch.status = input.status;
-  if (input.is_featured !== undefined) patch.is_featured = input.is_featured;
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const { error } = await sb.from("economic_ads").update(patch).eq("id", input.id);
-    if (error) throw new Error("No pudimos actualizar el aviso en Supabase.");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_moderate", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos actualizar el aviso.");
     return;
   }
-
   const local = readLocalEconomicos();
   local.ads = local.ads.map((a) =>
-    a.id === input.id ? { ...a, ...patch, updated_at: new Date().toISOString() } : a,
+    a.id === input.id ? { ...a, ...input, updated_at: new Date().toISOString() } : a,
   );
   writeLocalEconomicos(local);
 }
 
 export async function adminDeleteEconomicAd(id: string): Promise<void> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const { error } = await sb.from("economic_ads").delete().eq("id", id);
-    if (error) throw new Error("No pudimos eliminar el aviso.");
-    return;
-  }
-
-  const local = readLocalEconomicos();
-  local.ads = local.ads.filter((a) => a.id !== id);
-  local.reports = local.reports.filter((r) => r.ad_id !== id);
-  writeLocalEconomicos(local);
+  return deleteUserEconomicAd(id);
 }
 
 export async function adminSaveEconomicCategory(input: {
@@ -800,79 +675,59 @@ export async function adminSaveEconomicCategory(input: {
   name: string;
   icon: string;
 }): Promise<void> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const name = input.name.trim();
-  const slug = slugify(name);
-  const icon = input.icon.trim() || "tag";
-  if (name.length < 2 || !slug) throw new Error("Ingresa un nombre de categoría válido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const res = input.id
-      ? await sb.from("economic_categories").update({ name, slug, icon }).eq("id", input.id)
-      : await sb.from("economic_categories").insert({ name, slug, icon, sort_order: 99 });
-    if (res.error) throw new Error("No pudimos guardar la categoría (revisa si ya existe).");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_save_category", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos guardar la categoría.");
     return;
   }
-
   const local = readLocalEconomicos();
+  const slug = slugify(input.name);
   if (input.id) {
     local.categories = local.categories.map((c) =>
-      c.id === input.id ? { ...c, name, slug, icon } : c,
+      c.id === input.id ? { ...c, name: input.name, slug, icon: input.icon } : c,
     );
   } else {
-    if (local.categories.some((c) => c.slug === slug)) {
-      throw new Error("Ya existe una categoría con ese nombre.");
-    }
     local.categories = [
       ...local.categories,
-      { id: crypto.randomUUID(), name, slug, icon, sort_order: local.categories.length },
+      {
+        id: crypto.randomUUID(),
+        name: input.name,
+        slug,
+        icon: input.icon,
+        sort_order: local.categories.length,
+      },
     ];
   }
   writeLocalEconomicos(local);
 }
 
 export async function adminDeleteEconomicCategory(id: string): Promise<void> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const { error } = await sb.from("economic_categories").delete().eq("id", id);
-    if (error) {
-      throw new Error(
-        "No pudimos eliminar la categoría. Asegúrate de que no tenga avisos asociados.",
-      );
-    }
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_delete_category", {
+    method: "POST",
+    body: JSON.stringify({ id }),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos eliminar la categoría.");
     return;
   }
-
   const local = readLocalEconomicos();
-  if (local.ads.some((a) => a.category_id === id)) {
-    throw new Error("No puedes eliminar una categoría que todavía tiene avisos asociados.");
-  }
   local.categories = local.categories.filter((c) => c.id !== id);
   writeLocalEconomicos(local);
 }
 
 export async function adminDismissEconomicReport(id: string): Promise<void> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const { error } = await sb.from("economic_ad_reports").delete().eq("id", id);
-    if (error) throw new Error("No pudimos cerrar el reporte.");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_dismiss_report", {
+    method: "POST",
+    body: JSON.stringify({ id }),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos cerrar el reporte.");
     return;
   }
-
   const local = readLocalEconomicos();
   local.reports = local.reports.filter((r) => r.id !== id);
   writeLocalEconomicos(local);
-}
-
-export function isGoogleAuthAvailable(): boolean {
-  return isSupabaseConfigured();
 }

@@ -14,13 +14,12 @@ import {
   ECONOMIC_SECTORS,
   fetchMyEconomicAds,
   fetchPublicEconomicos,
-  getGoogleUserProfile,
+  getGoogleAuthState,
   signOutGmail,
   type EconomicAd,
   type EconomicUserProfile,
 } from "@/lib/economicos";
 import { pageHead } from "@/lib/community";
-import { getSupabaseClient } from "@/lib/supabase";
 import { FinalCTA } from "@/components/community/site";
 import {
   CategoryIcon,
@@ -37,6 +36,7 @@ export const Route = createFileRoute("/economicos/")({
     sector: z.string().optional(),
     orden: z.enum(["recientes", "menor_precio", "mayor_precio"]).optional(),
     vista: z.enum(["todos", "mis_avisos"]).optional(),
+    oauth: z.string().optional(),
   }),
   component: EconomicosPortal,
   head: () =>
@@ -52,6 +52,7 @@ function EconomicosPortal() {
   const queryClient = useQueryClient();
 
   const [user, setUser] = useState<EconomicUserProfile | null>(null);
+  const [googleOAuthConfigured, setGoogleOAuthConfigured] = useState(false);
   const [showGmailModal, setShowGmailModal] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [editingAd, setEditingAd] = useState<EconomicAd | null>(null);
@@ -59,29 +60,29 @@ function EconomicosPortal() {
 
   useEffect(() => {
     let mounted = true;
-    const loadUser = () => {
-      getGoogleUserProfile()
-        .then((profile) => {
-          if (mounted) setUser(profile);
-        })
-        .catch(() => {
-          if (mounted) setUser(null);
-        });
-    };
-    loadUser();
-
-    const sb = getSupabaseClient();
-    const { data: sub } = sb
-      ? sb.auth.onAuthStateChange(() => {
-          loadUser();
-        })
-      : { data: null };
-
+    getGoogleAuthState()
+      .then((state) => {
+        if (!mounted) return;
+        setUser(state.user);
+        setGoogleOAuthConfigured(state.googleOAuthConfigured);
+      })
+      .catch(() => {
+        if (mounted) setUser(null);
+      });
     return () => {
       mounted = false;
-      sub?.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (search.oauth === "ok") {
+      setToast("¡Sesión iniciada con tu cuenta Gmail! Ya puedes publicar y gestionar tus avisos.");
+    } else if (search.oauth === "error") {
+      setToast("No pudimos completar el inicio de sesión con Google. Inténtalo nuevamente.");
+    } else if (search.oauth === "pending") {
+      setShowGmailModal(true);
+    }
+  }, [search.oauth]);
 
   const portalQuery = useQuery({
     queryKey: ["public-economicos"],
@@ -90,7 +91,7 @@ function EconomicosPortal() {
 
   const myAdsQuery = useQuery({
     queryKey: ["my-economic-ads", user?.id],
-    queryFn: () => fetchMyEconomicAds(user!.id),
+    queryFn: () => fetchMyEconomicAds(),
     enabled: Boolean(user?.id),
   });
 
@@ -432,13 +433,16 @@ function EconomicosPortal() {
 
       <FinalCTA />
 
-      <GmailLoginModal open={showGmailModal} onClose={() => setShowGmailModal(false)} />
+      <GmailLoginModal
+        open={showGmailModal}
+        googleOAuthConfigured={googleOAuthConfigured}
+        onClose={() => setShowGmailModal(false)}
+      />
 
       {user && showPublishModal && (
         <EconomicAdFormModal
           open={showPublishModal}
           categories={categories}
-          userId={user.id}
           {...(editingAd ? { initialAd: editingAd } : {})}
           onClose={() => {
             setShowPublishModal(false);

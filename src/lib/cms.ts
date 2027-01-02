@@ -3,52 +3,13 @@ import { SITE_CONFIG } from "@/config/site";
 import {
   bannerIsActive,
   contactSchema,
-  tables,
   type ContactSubmission,
   type ContentRecord,
   type ContentTable,
   type PublicContent,
-} from "./community";
-import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+} from "@/lib/community";
 
-const LOCAL_STORE_KEY = "ub_cms_store_v2";
-const LEGACY_STORE_KEY = "ub_cms_store_v1";
-const LOCAL_SESSION_KEY = "ub_admin_session_v1";
-const LOGIN_ATTEMPTS_KEY = "ub_login_attempts_v1";
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_MAX_ATTEMPTS = 5;
-
-// SHA-256 digests for fixed zero-DB login (overridable via env vars)
-const FIXED_USER_HASH =
-  import.meta.env["VITE_ADMIN_USER_HASH"] ||
-  "869d1c9e85778dd6a2a73383e5cbaa894cb1ce211467c2c1e4b4116691ac435e";
-const FIXED_PASS_HASH =
-  import.meta.env["VITE_ADMIN_PASS_HASH"] ||
-  "a32fa0701b20480bcdadabc6c555f6dc6be6dba75d35520ff101a63268f3e049";
-
-function getStorage(): Storage | null {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.localStorage &&
-      typeof window.localStorage.getItem === "function"
-    ) {
-      return window.localStorage;
-    }
-  } catch {
-    // Storage blocked
-  }
-  return null;
-}
-
-export type AdminMode = "supabase" | "local";
-
-export type AdminSession = {
-  mode: AdminMode;
-  username: string;
-  expiresAt: number;
-};
+export type AdminMode = "server-sql" | "local";
 
 export type AdminData = {
   mode: AdminMode;
@@ -62,10 +23,27 @@ type LocalStore = {
   messages: ContactSubmission[];
 };
 
+const LOCAL_STORE_KEY = "ub_cms_store_v2";
+const LEGACY_STORE_KEY = "ub_cms_store_v1";
+const LOCAL_SESSION_KEY = "ub_admin_local_session_v1";
+const LOGIN_ATTEMPTS_KEY = "ub_login_attempts_v1";
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const FIXED_USER_HASH =
+  import.meta.env["VITE_ADMIN_USER_HASH"] ||
+  "e5901d6390b21662b1008568e8f8cf053f851b66c3be65ccaa5e83a622a40687";
+const FIXED_PASS_HASH =
+  import.meta.env["VITE_ADMIN_PASS_HASH"] ||
+  "786f89f834bf5b7d26dd8443d3247775b3cf94a395d87e52e45f50e00462e13c";
+
 const authListeners = new Set<() => void>();
 
 function notifyAuthChange() {
-  authListeners.forEach((fn) => fn());
+  for (const listener of authListeners) {
+    listener();
+  }
 }
 
 export function onAdminAuthChange(listener: () => void) {
@@ -73,6 +51,49 @@ export function onAdminAuthChange(listener: () => void) {
   return () => {
     authListeners.delete(listener);
   };
+}
+
+function getStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const s = window.localStorage;
+    if (!s || typeof s.getItem !== "function" || typeof s.setItem !== "function") return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function apiUrl(query: string): string {
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+  return `${base}/api/cms.php?${query}`;
+}
+
+async function fetchApiJson<T>(
+  query: string,
+  init?: RequestInit,
+): Promise<{ available: true; status: number; data: T } | { available: false }> {
+  if (typeof window === "undefined" || typeof fetch !== "function") {
+    return { available: false };
+  }
+  try {
+    const res = await fetch(apiUrl(query), {
+      credentials: "include",
+      ...init,
+      headers: {
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(init?.headers ?? {}),
+      },
+    });
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return { available: false };
+    }
+    const data = (await res.json()) as T;
+    return { available: true, status: res.status, data };
+  } catch {
+    return { available: false };
+  }
 }
 
 export function createSeedStore(): LocalStore {
@@ -163,9 +184,7 @@ function readLocalStore(): LocalStore {
   try {
     storage.removeItem(LEGACY_STORE_KEY);
     const raw = storage.getItem(LOCAL_STORE_KEY);
-    if (!raw) {
-      return createSeedStore();
-    }
+    if (!raw) return createSeedStore();
     const parsed = JSON.parse(raw) as Partial<LocalStore>;
     const seed = createSeedStore();
     return {
@@ -188,7 +207,7 @@ function writeLocalStore(store: LocalStore) {
   try {
     storage.setItem(LOCAL_STORE_KEY, JSON.stringify(store));
   } catch {
-    // Ignore storage quota errors
+    // Ignore quota errors
   }
 }
 
@@ -202,7 +221,7 @@ export function importLocalStoreJson(jsonText: string): void {
     throw new Error("El archivo JSON no tiene el formato esperado.");
   }
   const seed = createSeedStore();
-  const next: LocalStore = {
+  writeLocalStore({
     content: {
       banners: Array.isArray(parsed.content.banners) ? parsed.content.banners : seed.content.banners,
       news: Array.isArray(parsed.content.news) ? parsed.content.news : seed.content.news,
@@ -214,21 +233,7 @@ export function importLocalStoreJson(jsonText: string): void {
         : seed.content.collaborators,
     },
     messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-  };
-  writeLocalStore(next);
-}
-
-function isDirectUrl(path: string) {
-  return (
-    path.startsWith("http://") ||
-    path.startsWith("https://") ||
-    path.startsWith("/") ||
-    path.startsWith("data:")
-  );
-}
-
-function normalizeImagePath(path: string) {
-  return path ? path.trim() : "";
+  });
 }
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -262,60 +267,65 @@ function recordFailedAttempt() {
   try {
     storage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify(recent));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage errors
   }
 }
 
-function clearFailedAttempts() {
-  const storage = getStorage();
-  if (!storage) return;
-  storage.removeItem(LOGIN_ATTEMPTS_KEY);
-}
-
-export function getLocalAdminSession(): AdminSession | null {
+function getLocalAdminSession(): { mode: "local"; exp: number } | null {
   const storage = getStorage();
   if (!storage) return null;
   try {
     const raw = storage.getItem(LOCAL_SESSION_KEY);
     if (!raw) return null;
-    const session = JSON.parse(raw) as AdminSession;
-    if (!session || typeof session.expiresAt !== "number" || session.expiresAt <= Date.now()) {
-      storage.removeItem(LOCAL_SESSION_KEY);
-      return null;
+    const parsed = JSON.parse(raw) as { mode?: string; exp?: number };
+    if (parsed.mode === "local" && typeof parsed.exp === "number" && parsed.exp > Date.now()) {
+      return { mode: "local", exp: parsed.exp };
     }
-    return session;
+    storage.removeItem(LOCAL_SESSION_KEY);
+    return null;
   } catch {
     return null;
   }
 }
 
-export async function hasActiveAdminSession(): Promise<AdminSession | null> {
-  const localSession = getLocalAdminSession();
-  const sb = getSupabaseClient();
-  if (sb) {
-    try {
-      const { data } = await sb.auth.getSession();
-      if (data.session) {
-        return {
-          mode: "supabase",
-          username: localSession?.username || "Administrador",
-          expiresAt: (data.session.expires_at ?? 0) * 1000 || Date.now() + SESSION_TTL_MS,
-        };
-      }
-    } catch {
-      // Fallback to local session
-    }
+export async function hasActiveAdminSession(): Promise<{ mode: AdminMode } | null> {
+  const api = await fetchApiJson<{ ok: boolean; authenticated?: boolean }>(
+    "action=admin_session",
+    { method: "GET" },
+  );
+  if (api.available) {
+    return api.data.authenticated ? { mode: "server-sql" } : null;
   }
-  return localSession;
+  const local = getLocalAdminSession();
+  return local ? { mode: "local" } : null;
 }
 
 export async function loginAdmin(
-  usernameInput: string,
-  passwordInput: string,
+  username: string,
+  password: string,
 ): Promise<{ ok: true; mode: AdminMode } | { ok: false; message: string }> {
-  const username = usernameInput.trim();
-  const password = passwordInput;
+  const genericError = {
+    ok: false as const,
+    message: "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
+  };
 
+  const trimmedUser = username.trim();
+  if (!trimmedUser || !password) return genericError;
+
+  const api = await fetchApiJson<{ ok: boolean; message?: string }>("action=admin_login", {
+    method: "POST",
+    body: JSON.stringify({ username: trimmedUser, password }),
+  });
+
+  if (api.available) {
+    if (api.data.ok) {
+      notifyAuthChange();
+      return { ok: true, mode: "server-sql" };
+    }
+    return { ok: false, message: api.data.message || genericError.message };
+  }
+
+  // Fallback local para entorno de desarrollo / pruebas unitarias sin PHP
   if (readFailedAttempts().length >= LOGIN_MAX_ATTEMPTS) {
     return {
       ok: false,
@@ -323,56 +333,14 @@ export async function loginAdmin(
     };
   }
 
-  const genericError = {
-    ok: false as const,
-    message: "No pudimos iniciar sesión. Revisa tus datos e inténtalo nuevamente.",
-  };
-
-  if (!username || !password) {
-    return genericError;
-  }
-
-  const [uHash, pHash] = await Promise.all([sha256Hex(username), sha256Hex(password)]);
-  const matchesFixed = uHash === FIXED_USER_HASH && pHash === FIXED_PASS_HASH;
-
-  // 1) If Supabase is configured, try Edge Function admin-login so RLS writes are enabled
-  const sb = getSupabaseClient();
-  if (sb) {
-    try {
-      const { data, error } = await sb.functions.invoke("admin-login", {
-        body: { username, password },
-      });
-      if (!error && data?.ok && data.access_token && data.refresh_token) {
-        const { error: setErr } = await sb.auth.setSession({
-          access_token: data.access_token,
-          refresh_token: data.refresh_token,
-        });
-        if (!setErr) {
-          clearFailedAttempts();
-          const session: AdminSession = {
-            mode: "supabase",
-            username,
-            expiresAt: Date.now() + SESSION_TTL_MS,
-          };
-          getStorage()?.setItem(LOCAL_SESSION_KEY, JSON.stringify(session));
-          notifyAuthChange();
-          return { ok: true, mode: "supabase" };
-        }
-      }
-    } catch {
-      // If Edge Function is unavailable, continue to fixed zero-DB validation
-    }
-  }
-
-  // 2) Zero-DB Fixed Credentials Validation (always works without any database)
-  if (matchesFixed) {
-    clearFailedAttempts();
-    const session: AdminSession = {
-      mode: "local",
-      username,
-      expiresAt: Date.now() + SESSION_TTL_MS,
-    };
-    getStorage()?.setItem(LOCAL_SESSION_KEY, JSON.stringify(session));
+  const [userHash, passHash] = await Promise.all([sha256Hex(trimmedUser), sha256Hex(password)]);
+  if (userHash === FIXED_USER_HASH && passHash === FIXED_PASS_HASH) {
+    const storage = getStorage();
+    storage?.removeItem(LOGIN_ATTEMPTS_KEY);
+    storage?.setItem(
+      LOCAL_SESSION_KEY,
+      JSON.stringify({ mode: "local", exp: Date.now() + SESSION_TTL_MS }),
+    );
     notifyAuthChange();
     return { ok: true, mode: "local" };
   }
@@ -383,14 +351,7 @@ export async function loginAdmin(
 
 export async function logoutAdmin(): Promise<void> {
   getStorage()?.removeItem(LOCAL_SESSION_KEY);
-  const sb = getSupabaseClient();
-  if (sb) {
-    try {
-      await sb.auth.signOut();
-    } catch {
-      // Ignore remote signout errors
-    }
-  }
+  await fetchApiJson("action=admin_logout", { method: "POST" });
   notifyAuthChange();
 }
 
@@ -398,7 +359,9 @@ function filterPublishedLocal(store: LocalStore): PublicContent {
   const now = new Date().toISOString();
   const nowMs = Date.parse(now);
   const sort = (arr: ContentRecord[]) =>
-    [...arr].sort((a, b) => a.sort_order - b.sort_order || Date.parse(b.publish_at) - Date.parse(a.publish_at));
+    [...arr].sort(
+      (a, b) => a.sort_order - b.sort_order || Date.parse(b.publish_at) - Date.parse(a.publish_at),
+    );
 
   return {
     banners: sort(store.content.banners.filter((b) => bannerIsActive(b, now))),
@@ -419,46 +382,13 @@ function filterPublishedLocal(store: LocalStore): PublicContent {
 }
 
 export async function fetchPublicContent(): Promise<PublicContent> {
-  const sb = getSupabaseClient();
-  const session = getLocalAdminSession();
-
-  // If the user explicitly edited in local mode without Supabase auth, reflect local store immediately
-  if (!sb || session?.mode === "local") {
-    return filterPublishedLocal(readLocalStore());
+  const api = await fetchApiJson<{ ok: boolean; content?: PublicContent }>("action=public", {
+    method: "GET",
+  });
+  if (api.available && api.data.ok && api.data.content) {
+    return api.data.content;
   }
-
-  try {
-    const result = {} as PublicContent;
-    for (const table of tables) {
-      const { data, error } = await sb
-        .from(table)
-        .select("*")
-        .order("sort_order")
-        .order("publish_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      result[table] = ((data ?? []) as ContentRecord[]).map((row) => {
-        const cleanImage = normalizeImagePath(row.image);
-        const resolvedImage =
-          cleanImage && !isDirectUrl(cleanImage)
-            ? sb.storage.from("community-media").getPublicUrl(cleanImage).data.publicUrl
-            : cleanImage;
-        const resolvedGallery = (row.gallery ?? [])
-          .map((p) => {
-            const clean = normalizeImagePath(p);
-            if (!clean) return "";
-            return isDirectUrl(clean)
-              ? clean
-              : sb.storage.from("community-media").getPublicUrl(clean).data.publicUrl;
-          })
-          .filter(Boolean);
-        return { ...row, image: resolvedImage, gallery: resolvedGallery };
-      });
-    }
-    return result;
-  } catch {
-    return filterPublishedLocal(readLocalStore());
-  }
+  return filterPublishedLocal(readLocalStore());
 }
 
 export async function submitContactForm(
@@ -471,34 +401,25 @@ export async function submitContactForm(
       error: parsed.error.issues[0]?.message ?? "Revisa los campos del formulario.",
     };
   }
-  const { trap, ...fields } = parsed.data;
-  if (trap) return { ok: true };
+  if (parsed.data.trap) return { ok: true };
 
-  const id = crypto.randomUUID();
-  const submission: ContactSubmission = {
-    id,
-    ...fields,
-    created_at: new Date().toISOString(),
-  };
-
-  let savedRemotely = false;
-  const sb = getSupabaseClient();
-  if (sb) {
-    try {
-      const { error } = await sb.from("contact_submissions").insert({ id, ...fields });
-      if (!error) savedRemotely = true;
-    } catch {
-      // Fall back to local store
-    }
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=contact", {
+    method: "POST",
+    body: JSON.stringify(parsed.data),
+  });
+  if (api.available) {
+    return api.data.ok
+      ? { ok: true }
+      : { ok: false, error: api.data.error ?? "No pudimos enviar el mensaje." };
   }
 
-  // Always save to local store if not saved remotely (or when in local mode)
-  if (!savedRemotely) {
-    const store = readLocalStore();
-    store.messages = [submission, ...store.messages];
-    writeLocalStore(store);
-  }
-
+  const { trap: _trap, ...fields } = parsed.data;
+  const store = readLocalStore();
+  store.messages = [
+    { id: crypto.randomUUID(), ...fields, created_at: new Date().toISOString() },
+    ...store.messages,
+  ];
+  writeLocalStore(store);
   return { ok: true };
 }
 
@@ -538,60 +459,32 @@ export const recordSchema = z.object({
 export type RecordPayload = z.infer<typeof recordSchema>;
 
 export async function fetchAdminData(): Promise<AdminData> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
+  const api = await fetchApiJson<{
+    ok: boolean;
+    content?: PublicContent;
+    messages?: ContactSubmission[];
+    error?: string;
+  }>("action=admin_data", { method: "GET" });
 
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const result = {} as PublicContent;
-    const pathsToSign = new Set<string>();
-
-    for (const table of tables) {
-      const { data, error } = await sb
-        .from(table)
-        .select("*")
-        .order("sort_order")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw new Error("No pudimos cargar el panel desde Supabase.");
-      const rows = (data ?? []) as ContentRecord[];
-      result[table] = rows;
-      for (const row of rows) {
-        if (row.image && !isDirectUrl(row.image)) pathsToSign.add(row.image);
-        for (const p of row.gallery ?? []) {
-          if (p && !isDirectUrl(p)) pathsToSign.add(p);
-        }
-      }
+  if (api.available) {
+    if (!api.data.ok || !api.data.content) {
+      throw new Error(api.data.error ?? "Acceso restringido.");
     }
-
-    const signedUrls: Record<string, string> = {};
-    if (pathsToSign.size > 0) {
-      await Promise.all(
-        Array.from(pathsToSign).map(async (path) => {
-          const { data } = await sb.storage.from("community-media").createSignedUrl(path, 3600);
-          if (data?.signedUrl) signedUrls[path] = data.signedUrl;
-        }),
-      );
-    }
-
-    const { data: messages } = await sb
-      .from("contact_submissions")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
     return {
-      mode: "supabase",
-      content: result,
-      messages: (messages ?? []) as ContactSubmission[],
-      signedUrls,
+      mode: "server-sql",
+      content: api.data.content,
+      messages: api.data.messages ?? [],
+      signedUrls: {},
     };
   }
 
+  const local = getLocalAdminSession();
+  if (!local) throw new Error("Acceso restringido.");
   const store = readLocalStore();
   const sort = (arr: ContentRecord[]) =>
-    [...arr].sort((a, b) => a.sort_order - b.sort_order || Date.parse(b.created_at) - Date.parse(a.created_at));
-
+    [...arr].sort(
+      (a, b) => a.sort_order - b.sort_order || Date.parse(b.created_at) - Date.parse(a.created_at),
+    );
   return {
     mode: "local",
     content: {
@@ -610,97 +503,35 @@ export async function saveAdminRecord(input: {
   id?: string;
   record: RecordPayload;
 }): Promise<{ ok: true }> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
   const parsed = recordSchema.parse(input.record);
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_save", {
+    method: "POST",
+    body: JSON.stringify({ table: input.table, id: input.id, record: parsed }),
+  });
 
-  if ((input.table === "news" || input.table === "entrepreneurs") && !parsed.slug) {
-    throw new Error("Completa el enlace.");
-  }
-  if (input.table === "entrepreneurs" && !parsed.youtube_url?.trim()) {
-    throw new Error("Ingresa el enlace de YouTube del reportaje.");
-  }
-
-  const fields: Record<ContentTable, string[]> = {
-    banners: [
-      "title",
-      "body",
-      "label",
-      "link",
-      "emoji",
-      "image",
-      "sort_order",
-      "active",
-      "starts_at",
-      "ends_at",
-      "status",
-      "publish_at",
-    ],
-    news: [
-      "title",
-      "slug",
-      "body",
-      "category",
-      "image",
-      "gallery",
-      "youtube_url",
-      "sort_order",
-      "status",
-      "publish_at",
-    ],
-    entrepreneurs: [
-      "title",
-      "slug",
-      "body",
-      "category",
-      "youtube_url",
-      "image",
-      "sort_order",
-      "status",
-      "publish_at",
-    ],
-    collaborators: ["title", "category", "image", "sort_order", "status", "publish_at"],
-  };
-
-  const row = Object.fromEntries(
-    Object.entries(parsed).filter(([key]) => fields[input.table].includes(key)),
-  );
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const res = input.id
-      ? await sb.from(input.table).update(row).eq("id", input.id)
-      : await sb.from(input.table).insert(row);
-    if (res.error) {
-      throw new Error("No pudimos guardar. Revisa los campos y el enlace único.");
+  if (api.available) {
+    if (!api.data.ok) {
+      throw new Error(api.data.error ?? "No pudimos guardar el registro en el servidor.");
     }
     return { ok: true };
   }
 
   const store = readLocalStore();
   const list = store.content[input.table];
-
-  if ((input.table === "news" || input.table === "entrepreneurs") && parsed.slug) {
-    const duplicate = list.find((item) => item.slug === parsed.slug && item.id !== input.id);
-    if (duplicate) {
-      throw new Error("Ya existe otro elemento con ese mismo enlace único (slug).");
-    }
-  }
-
   if (input.id) {
     store.content[input.table] = list.map((item) =>
-      item.id === input.id ? ({ ...item, ...row } as ContentRecord) : item,
+      item.id === input.id ? ({ ...item, ...parsed } as ContentRecord) : item,
     );
   } else {
-    const created: ContentRecord = {
-      id: crypto.randomUUID(),
-      created_at: new Date().toISOString(),
-      ...(row as Omit<ContentRecord, "id" | "created_at">),
-    };
-    store.content[input.table] = [created, ...list];
+    store.content[input.table] = [
+      {
+        id: crypto.randomUUID(),
+        created_at: new Date().toISOString(),
+        ...(parsed as Omit<ContentRecord, "id" | "created_at">),
+      },
+      ...list,
+    ];
   }
-
   writeLocalStore(store);
   return { ok: true };
 }
@@ -709,18 +540,12 @@ export async function reorderAdminRecords(input: {
   table: ContentTable;
   items: { id: string; sort_order: number }[];
 }): Promise<{ ok: true }> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    for (const item of input.items) {
-      const { error } = await sb
-        .from(input.table)
-        .update({ sort_order: item.sort_order })
-        .eq("id", item.id);
-      if (error) throw new Error("No pudimos actualizar el orden.");
-    }
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_reorder", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos actualizar el orden.");
     return { ok: true };
   }
 
@@ -737,13 +562,12 @@ export async function deleteAdminRecord(input: {
   table: ContentTable | "contact_submissions";
   id: string;
 }): Promise<{ ok: true }> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
-
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const { error } = await sb.from(input.table).delete().eq("id", input.id);
-    if (error) throw new Error("No pudimos eliminar.");
+  const api = await fetchApiJson<{ ok: boolean; error?: string }>("action=admin_delete", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (api.available) {
+    if (!api.data.ok) throw new Error(api.data.error ?? "No pudimos eliminar.");
     return { ok: true };
   }
 
@@ -763,32 +587,32 @@ export async function uploadAdminMedia(input: {
   blob: Blob;
   contentType: string;
 }): Promise<{ path: string; previewUrl: string }> {
-  const session = await hasActiveAdminSession();
-  if (!session) throw new Error("Acceso restringido.");
+  const form = new FormData();
+  form.append("table", input.table);
+  form.append("file", input.blob, input.fileName);
 
-  const sb = getSupabaseClient();
-  if (session.mode === "supabase" && sb) {
-    const path = `${input.table}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${input.fileName}`;
-    const { error } = await sb.storage
-      .from("community-media")
-      .upload(path, input.blob, { upsert: false, contentType: input.contentType });
-    if (error) throw new Error(error.message);
+  const api = await fetchApiJson<{
+    ok: boolean;
+    path?: string;
+    previewUrl?: string;
+    error?: string;
+  }>("action=admin_upload", {
+    method: "POST",
+    body: form,
+  });
 
-    const { data } = await sb.storage.from("community-media").createSignedUrl(path, 3600);
-    return { path, previewUrl: data?.signedUrl ?? "" };
+  if (api.available) {
+    if (!api.data.ok || !api.data.path) {
+      throw new Error(api.data.error ?? "No pudimos subir la imagen al servidor.");
+    }
+    return { path: api.data.path, previewUrl: api.data.previewUrl ?? api.data.path };
   }
 
-  // Local mode: encode optimized image as compact Data URL
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error("No pudimos leer la imagen."));
     reader.readAsDataURL(input.blob);
   });
-
   return { path: dataUrl, previewUrl: dataUrl };
-}
-
-export function isSupabaseActive(): boolean {
-  return isSupabaseConfigured();
 }

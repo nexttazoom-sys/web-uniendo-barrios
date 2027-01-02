@@ -1179,8 +1179,8 @@ export function AdminDashboard({
       <aside className="admin-sidebar" aria-label="Menú de administración">
         <img src={site.logo} width="78" height="78" alt="Uniendo Barrios" />
         <div className="admin-mode-pill" title="Origen de datos activo">
-          {data.mode === "supabase" ? <Database size={14} /> : <HardDrive size={14} />}
-          <span>{data.mode === "supabase" ? "Supabase conectado" : "Modo Local (sin BD)"}</span>
+          {data.mode === "server-sql" ? <Database size={14} /> : <HardDrive size={14} />}
+          <span>{data.mode === "server-sql" ? "SQL Servidor activo" : "Modo Local"}</span>
         </div>
         {sidebarItems.map(({ id, icon: Icon, count }) => (
           <button

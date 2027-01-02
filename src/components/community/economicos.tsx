@@ -40,10 +40,9 @@ import {
   economicAdWhatsAppUrl,
   fetchAdminEconomicos,
   formatCLP,
-  isGoogleAuthAvailable,
+  googleLoginRedirectUrl,
   reportEconomicAd,
   saveUserEconomicAd,
-  signInWithGmail,
   updateUserAdStatus,
   uploadEconomicAdImage,
   type EconomicAd,
@@ -125,30 +124,20 @@ export function statusBadgeLabel(status: EconomicAdStatus): string {
 
 export function GmailLoginModal({
   open,
+  googleOAuthConfigured,
   onClose,
 }: {
   open: boolean;
+  googleOAuthConfigured: boolean;
   onClose: () => void;
 }) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const googleReady = isGoogleAuthAvailable();
 
   if (!open) return null;
 
-  async function handleGoogleLogin() {
-    setError(null);
+  function handleGoogleLogin() {
     setLoading(true);
-    try {
-      const res = await signInWithGmail("/economicos");
-      if (!res.ok) {
-        setError(res.error ?? "No pudimos iniciar sesión con Google.");
-        setLoading(false);
-      }
-    } catch {
-      setError("No pudimos conectar con Google en este momento.");
-      setLoading(false);
-    }
+    window.location.href = googleLoginRedirectUrl();
   }
 
   return (
@@ -175,28 +164,23 @@ export function GmailLoginModal({
         <button
           type="button"
           className="eco-google-btn"
-          disabled={loading}
-          onClick={() => void handleGoogleLogin()}
+          disabled={loading || !googleOAuthConfigured}
+          onClick={handleGoogleLogin}
         >
           <GoogleGIcon size={22} />
           <span>{loading ? "Conectando con Google…" : "Continuar con Google (Gmail)"}</span>
         </button>
 
-        {!googleReady && (
+        {!googleOAuthConfigured && (
           <div className="eco-modal-notice" role="note">
             <AlertTriangle size={18} />
             <span>
-              <strong>Supabase OAuth pendiente de activar:</strong> conecta{" "}
-              <code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> y Google
-              OAuth en tu proyecto de Supabase para habilitar el registro en vivo de vecinos.
+              <strong>Falta configurar el Client ID de Google en el servidor:</strong> crea tus
+              credenciales OAuth en Google Cloud Console con callback{" "}
+              <code>https://uniendobarrios.cl/api/auth-google-callback.php</code> y pégalas en{" "}
+              <code>api/google-config.php</code>.
             </span>
           </div>
-        )}
-
-        {error && (
-          <p className="form-status form-error" role="alert">
-            {error}
-          </p>
         )}
 
         <small className="eco-modal-footnote">
@@ -292,7 +276,6 @@ export function EconomicAdCard({
 export function EconomicAdFormModal({
   open,
   categories,
-  userId,
   initialAd,
   asAdmin = false,
   onClose,
@@ -300,7 +283,6 @@ export function EconomicAdFormModal({
 }: {
   open: boolean;
   categories: EconomicCategory[];
-  userId: string;
   initialAd?: EconomicAd;
   asAdmin?: boolean;
   onClose: () => void;
@@ -333,7 +315,7 @@ export function EconomicAdFormModal({
       const batch = Array.from(files).slice(0, remaining);
       const nextUrls: string[] = [];
       for (const file of batch) {
-        const res = await uploadEconomicAdImage(file, userId);
+        const res = await uploadEconomicAdImage(file);
         nextUrls.push(res.url);
       }
       if (nextUrls.length > 0) {
@@ -372,7 +354,6 @@ export function EconomicAdFormModal({
     try {
       await saveUserEconomicAd({
         ...(initialAd?.id ? { id: initialAd.id } : {}),
-        userId,
         asAdmin,
         payload: check.data,
       });
@@ -1278,7 +1259,6 @@ export function AdminEconomicosPanel() {
         <EconomicAdFormModal
           open={showCreateModal}
           categories={categories}
-          userId="admin"
           {...(editingAd ? { initialAd: editingAd } : {})}
           asAdmin
           onClose={() => {

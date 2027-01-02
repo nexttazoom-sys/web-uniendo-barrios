@@ -36,9 +36,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes("node_modules/@tanstack/")) {
               return "vendor-tanstack";
             }
-            if (id.includes("node_modules/@supabase/")) {
-              return "vendor-supabase";
-            }
             return undefined;
           },
         },
