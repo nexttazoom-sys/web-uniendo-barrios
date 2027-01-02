@@ -29,6 +29,7 @@ import {
   RefreshCw,
   Search,
   Store,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -54,8 +55,9 @@ import {
   type ContentTable,
 } from "@/lib/community";
 import { RichBody, VideoPlayer } from "./content";
+import { AdminEconomicosPanel } from "./economicos";
 
-export type AdminTab = ContentTable | "messages";
+export type AdminTab = ContentTable | "economicos" | "messages";
 
 const TAB_META: Record<AdminTab, { label: string; singular: string; description: string }> = {
   banners: {
@@ -72,6 +74,12 @@ const TAB_META: Record<AdminTab, { label: string; singular: string; description:
     label: "Emprendedores",
     singular: "reportaje",
     description: "Reportajes locales con video de YouTube publicados en /emprendedores.",
+  },
+  economicos: {
+    label: "Económicos",
+    singular: "aviso",
+    description:
+      "Moderación de avisos clasificados (aprobar, rechazar, destacar) y categorías de /economicos.",
   },
   collaborators: {
     label: "Colaboradores",
@@ -1136,17 +1144,18 @@ export function AdminDashboard({
     }
   }
 
-  const sidebarItems: { id: AdminTab; icon: typeof ImageIcon; count: number }[] = [
+  const sidebarItems: { id: AdminTab; icon: typeof ImageIcon; count?: number }[] = [
     { id: "banners", icon: ImageIcon, count: data.content.banners.length },
     { id: "news", icon: Newspaper, count: data.content.news.length },
     { id: "entrepreneurs", icon: Store, count: data.content.entrepreneurs.length },
+    { id: "economicos", icon: Tag },
     { id: "collaborators", icon: Handshake, count: data.content.collaborators.length },
     { id: "messages", icon: Inbox, count: data.messages.length },
   ];
 
   const q = searchQuery.trim().toLowerCase();
   const nowMs = Date.now();
-  const allRecords = tab === "messages" ? [] : data.content[tab];
+  const allRecords = tab === "messages" || tab === "economicos" ? [] : data.content[tab];
   const filteredRecords = allRecords.filter((rec) => {
     const isScheduled = rec.status === "published" && Date.parse(rec.publish_at) > nowMs;
     const isLivePublished = rec.status === "published" && !isScheduled;
@@ -1189,7 +1198,7 @@ export function AdminDashboard({
           >
             <Icon size={18} />
             <span>{TAB_META[id].label}</span>
-            <span className="admin-count">{count}</span>
+            {count !== undefined && <span className="admin-count">{count}</span>}
           </button>
         ))}
 
@@ -1251,7 +1260,7 @@ export function AdminDashboard({
               <RefreshCw size={16} />
               {isFetching ? "Actualizando…" : "Actualizar"}
             </button>
-            {tab !== "messages" && (
+            {tab !== "messages" && tab !== "economicos" && (
               <button
                 className="button-primary"
                 onClick={() => {
@@ -1280,7 +1289,7 @@ export function AdminDashboard({
           </div>
         )}
 
-        {editing && tab !== "messages" && (
+        {editing && tab !== "messages" && tab !== "economicos" && (
           <AdminEditor
             key={editing.mode === "edit" ? editing.record.id : `new-${tab}`}
             table={tab}
@@ -1297,50 +1306,54 @@ export function AdminDashboard({
           />
         )}
 
-        <div className="admin-toolbar">
-          <div className="admin-search-bar">
-            <Search size={17} />
-            <input
-              type="search"
-              aria-label={`Buscar en ${TAB_META[tab].label}`}
-              placeholder={`Buscar en ${TAB_META[tab].label.toLowerCase()}…`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Limpiar búsqueda"
-                onClick={() => setSearchQuery("")}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-          {tab !== "messages" && (
-            <div className="admin-status-filters" role="group" aria-label="Filtrar por estado">
-              {(
-                [
-                  ["all", "Todos"],
-                  ["published", "Publicados"],
-                  ["scheduled", "Programados"],
-                  ["draft", "Borradores"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`filter-button ${statusFilter === value ? "selected" : ""}`}
-                  onClick={() => setStatusFilter(value)}
-                >
-                  {label}
-                </button>
-              ))}
+        {tab === "economicos" ? (
+          <AdminEconomicosPanel />
+        ) : (
+          <>
+            <div className="admin-toolbar">
+              <div className="admin-search-bar">
+                <Search size={17} />
+                <input
+                  type="search"
+                  aria-label={`Buscar en ${TAB_META[tab].label}`}
+                  placeholder={`Buscar en ${TAB_META[tab].label.toLowerCase()}…`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda"
+                    onClick={() => setSearchQuery("")}
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+              {tab !== "messages" && (
+                <div className="admin-status-filters" role="group" aria-label="Filtrar por estado">
+                  {(
+                    [
+                      ["all", "Todos"],
+                      ["published", "Publicados"],
+                      ["scheduled", "Programados"],
+                      ["draft", "Borradores"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`filter-button ${statusFilter === value ? "selected" : ""}`}
+                      onClick={() => setStatusFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {tab === "messages" ? (
+            {tab === "messages" ? (
           <div className="admin-list">
             {filteredMessages.length === 0 ? (
               <div className="empty-note">
@@ -1536,6 +1549,8 @@ export function AdminDashboard({
               })
             )}
           </div>
+        )}
+          </>
         )}
       </div>
     </div>

@@ -11,11 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContactoRouteImport } from './routes/contacto'
-import { Route as EconomicosRouteImport } from './routes/economicos'
 import { Route as HistoriaRouteImport } from './routes/historia'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
+import { Route as EconomicosIndexRouteImport } from './routes/economicos/index'
+import { Route as EconomicosIdRouteImport } from './routes/economicos/$id'
 import { Route as EmprendedoresIndexRouteImport } from './routes/emprendedores/index'
 import { Route as EmprendedoresSlugRouteImport } from './routes/emprendedores/$slug'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias/index'
@@ -29,11 +30,6 @@ const IndexRoute = IndexRouteImport.update({
 const ContactoRoute = ContactoRouteImport.update({
   id: '/contacto',
   path: '/contacto',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EconomicosRoute = EconomicosRouteImport.update({
-  id: '/economicos',
-  path: '/economicos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoriaRoute = HistoriaRouteImport.update({
@@ -54,6 +50,16 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/admin/$',
   path: '/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EconomicosIndexRoute = EconomicosIndexRouteImport.update({
+  id: '/economicos/',
+  path: '/economicos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EconomicosIdRoute = EconomicosIdRouteImport.update({
+  id: '/economicos/$id',
+  path: '/economicos/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmprendedoresIndexRoute = EmprendedoresIndexRouteImport.update({
@@ -80,26 +86,28 @@ const NoticiasSlugRoute = NoticiasSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/contacto': typeof ContactoRoute
-  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
   '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
+  '/economicos/$id': typeof EconomicosIdRoute
   '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/economicos/': typeof EconomicosIndexRoute
   '/emprendedores/': typeof EmprendedoresIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/contacto': typeof ContactoRoute
-  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
   '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
+  '/economicos/$id': typeof EconomicosIdRoute
   '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/economicos': typeof EconomicosIndexRoute
   '/emprendedores': typeof EmprendedoresIndexRoute
   '/noticias': typeof NoticiasIndexRoute
 }
@@ -107,13 +115,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/contacto': typeof ContactoRoute
-  '/economicos': typeof EconomicosRoute
   '/historia': typeof HistoriaRoute
   '/login': typeof LoginRoute
   '/admin/$': typeof AdminSplatRoute
+  '/economicos/$id': typeof EconomicosIdRoute
   '/emprendedores/$slug': typeof EmprendedoresSlugRoute
   '/noticias/$slug': typeof NoticiasSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/economicos/': typeof EconomicosIndexRoute
   '/emprendedores/': typeof EmprendedoresIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
 }
@@ -122,39 +131,42 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/contacto'
-    | '/economicos'
     | '/historia'
     | '/login'
     | '/admin/$'
+    | '/economicos/$id'
     | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin/'
+    | '/economicos/'
     | '/emprendedores/'
     | '/noticias/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/contacto'
-    | '/economicos'
     | '/historia'
     | '/login'
     | '/admin/$'
+    | '/economicos/$id'
     | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin'
+    | '/economicos'
     | '/emprendedores'
     | '/noticias'
   id:
     | '__root__'
     | '/'
     | '/contacto'
-    | '/economicos'
     | '/historia'
     | '/login'
     | '/admin/$'
+    | '/economicos/$id'
     | '/emprendedores/$slug'
     | '/noticias/$slug'
     | '/admin/'
+    | '/economicos/'
     | '/emprendedores/'
     | '/noticias/'
   fileRoutesById: FileRoutesById
@@ -162,13 +174,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContactoRoute: typeof ContactoRoute
-  EconomicosRoute: typeof EconomicosRoute
   HistoriaRoute: typeof HistoriaRoute
   LoginRoute: typeof LoginRoute
   AdminSplatRoute: typeof AdminSplatRoute
+  EconomicosIdRoute: typeof EconomicosIdRoute
   EmprendedoresSlugRoute: typeof EmprendedoresSlugRoute
   NoticiasSlugRoute: typeof NoticiasSlugRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  EconomicosIndexRoute: typeof EconomicosIndexRoute
   EmprendedoresIndexRoute: typeof EmprendedoresIndexRoute
   NoticiasIndexRoute: typeof NoticiasIndexRoute
 }
@@ -187,13 +200,6 @@ declare module '@tanstack/react-router' {
       path: '/contacto'
       fullPath: '/contacto'
       preLoaderRoute: typeof ContactoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/economicos': {
-      id: '/economicos'
-      path: '/economicos'
-      fullPath: '/economicos'
-      preLoaderRoute: typeof EconomicosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/historia': {
@@ -222,6 +228,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/$'
       fullPath: '/admin/$'
       preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/economicos/': {
+      id: '/economicos/'
+      path: '/economicos'
+      fullPath: '/economicos/'
+      preLoaderRoute: typeof EconomicosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/economicos/$id': {
+      id: '/economicos/$id'
+      path: '/economicos/$id'
+      fullPath: '/economicos/$id'
+      preLoaderRoute: typeof EconomicosIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/emprendedores/': {
@@ -258,13 +278,14 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContactoRoute: ContactoRoute,
-  EconomicosRoute: EconomicosRoute,
   HistoriaRoute: HistoriaRoute,
   LoginRoute: LoginRoute,
   AdminSplatRoute: AdminSplatRoute,
+  EconomicosIdRoute: EconomicosIdRoute,
   EmprendedoresSlugRoute: EmprendedoresSlugRoute,
   NoticiasSlugRoute: NoticiasSlugRoute,
   AdminIndexRoute: AdminIndexRoute,
+  EconomicosIndexRoute: EconomicosIndexRoute,
   EmprendedoresIndexRoute: EmprendedoresIndexRoute,
   NoticiasIndexRoute: NoticiasIndexRoute,
 }

@@ -5,6 +5,13 @@ import { describe, expect, it } from "vitest";
 import { SITE_CONFIG, WHATSAPP_PUBLICIDAD } from "@/config/site";
 import { createSeedStore, fetchPublicContent, loginAdmin, sha256Hex } from "@/lib/cms";
 import {
+  createSeedEconomicos,
+  economicAdFormSchema,
+  economicAdWhatsAppUrl,
+  formatCLP,
+  normalizeChileanWhatsApp,
+} from "@/lib/economicos";
+import {
   bannerIsActive,
   contactSchema,
   nav,
@@ -43,6 +50,7 @@ describe("App routing (exact 7 sections + admin)", () => {
       "/emprendedores",
       "/emprendedores/panaderia-paipote",
       "/economicos",
+      "/economicos/ad-destacado-uniendo-barrios",
       "/contacto",
       "/login",
       "/admin",
@@ -65,6 +73,10 @@ describe("App routing (exact 7 sections + admin)", () => {
     expect(
       router.matchRoutes("/emprendedores/panaderia-paipote").map((m) => m.routeId),
     ).toEqual([rootRouteId, "/emprendedores/$slug"]);
+
+    expect(
+      router.matchRoutes("/economicos/ad-destacado-uniendo-barrios").map((m) => m.routeId),
+    ).toEqual([rootRouteId, "/economicos/$id"]);
 
     expect(router.matchRoutes("/login").map((m) => m.routeId)).toEqual([rootRouteId, "/login"]);
 
@@ -201,5 +213,64 @@ describe("Community helpers & hybrid CMS", () => {
         "2026-12-15T12:00:00Z",
       ),
     ).toBe(false);
+  });
+});
+
+describe("Los Económicos classifieds helpers", () => {
+  it("provides all 8 required initial categories and featured ad seed", () => {
+    const seed = createSeedEconomicos();
+    expect(seed.categories.map((c) => c.name)).toEqual([
+      "Vehículos",
+      "Propiedades y Arriendos",
+      "Empleos",
+      "Servicios y Oficios",
+      "Compra y Venta",
+      "Emprendimientos Locales",
+      "Mascotas",
+      "Otros",
+    ]);
+    expect(seed.ads.some((a) => a.is_featured)).toBe(true);
+  });
+
+  it("formats CLP prices or A convenir, normalizes Chilean WhatsApp, and builds wa.me URL", () => {
+    expect(formatCLP(25000)).toContain("25.000");
+    expect(formatCLP(null)).toBe("A convenir");
+    expect(normalizeChileanWhatsApp("9 5140 9184")).toBe("+56951409184");
+    expect(normalizeChileanWhatsApp("+56951409184")).toBe("+56951409184");
+    expect(normalizeChileanWhatsApp("12345")).toBeNull();
+
+    const wa = economicAdWhatsAppUrl({
+      title: "Flete en Paipote",
+      contact_phone: "+56951409184",
+    });
+    expect(wa).toContain("https://wa.me/56951409184?text=");
+    expect(decodeURIComponent(wa)).toContain("Flete en Paipote");
+  });
+
+  it("validates economic ad form payload including 80-char title and +569 phone", () => {
+    const ok = economicAdFormSchema.safeParse({
+      category_id: "cat-servicios",
+      title: "Gasfitería rápida en Estación Paipote",
+      description: "Atención a domicilio en Paipote, Copiapó y Tierra Amarilla.",
+      price: null,
+      sector: "Estación Paipote",
+      contact_phone: "951409184",
+      images: [],
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.contact_phone).toBe("+56951409184");
+    }
+
+    const tooLong = economicAdFormSchema.safeParse({
+      category_id: "cat-servicios",
+      title: "A".repeat(81),
+      description: "Descripción válida de prueba.",
+      price: 10000,
+      sector: "Copiapó",
+      contact_phone: "+56951409184",
+      images: [],
+    });
+    expect(tooLong.success).toBe(false);
   });
 });
