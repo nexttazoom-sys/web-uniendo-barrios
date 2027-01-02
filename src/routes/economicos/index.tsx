@@ -36,6 +36,7 @@ export const Route = createFileRoute("/economicos/")({
     sector: z.string().optional(),
     orden: z.enum(["recientes", "menor_precio", "mayor_precio"]).optional(),
     vista: z.enum(["todos", "mis_avisos"]).optional(),
+    pagina: z.number().optional(),
     oauth: z.string().optional(),
   }),
   component: EconomicosPortal,
@@ -150,6 +151,20 @@ function EconomicosPortal() {
   }
 
   const hasFilters = Boolean(q || search.categoria || search.sector);
+  const ADS_PER_PAGE = 12;
+  const totalPages = Math.ceil(filteredAds.length / ADS_PER_PAGE) || 1;
+  const currentPage = Math.max(1, Math.min(totalPages, search.pagina ?? 1));
+  const paginatedAds = filteredAds.slice(
+    (currentPage - 1) * ADS_PER_PAGE,
+    currentPage * ADS_PER_PAGE,
+  );
+
+  function goToPage(nextPage: number) {
+    void navigate({ search: { ...search, pagina: nextPage, vista: "todos" } });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   return (
     <>
@@ -229,7 +244,7 @@ function EconomicosPortal() {
                 value={search.q ?? ""}
                 onChange={(e) =>
                   void navigate({
-                    search: { ...search, q: e.target.value, vista: "todos" },
+                    search: { ...search, q: e.target.value, pagina: 1, vista: "todos" },
                     replace: true,
                   })
                 }
@@ -238,7 +253,9 @@ function EconomicosPortal() {
                 <button
                   type="button"
                   aria-label="Limpiar búsqueda"
-                  onClick={() => void navigate({ search: { ...search, q: undefined }, replace: true })}
+                  onClick={() =>
+                    void navigate({ search: { ...search, q: undefined, pagina: 1 }, replace: true })
+                  }
                 >
                   <X size={16} />
                 </button>
@@ -251,7 +268,12 @@ function EconomicosPortal() {
               value={search.sector ?? ""}
               onChange={(e) =>
                 void navigate({
-                  search: { ...search, sector: e.target.value || undefined, vista: "todos" },
+                  search: {
+                    ...search,
+                    sector: e.target.value || undefined,
+                    pagina: 1,
+                    vista: "todos",
+                  },
                   replace: true,
                 })
               }
@@ -273,6 +295,7 @@ function EconomicosPortal() {
                   search: {
                     ...search,
                     orden: e.target.value as "recientes" | "menor_precio" | "mayor_precio",
+                    pagina: 1,
                     vista: "todos",
                   },
                   replace: true,
@@ -292,7 +315,7 @@ function EconomicosPortal() {
               className={`eco-cat-btn ${!search.categoria && !showingMine ? "active" : ""}`}
               onClick={() =>
                 void navigate({
-                  search: { ...search, categoria: undefined, vista: "todos" },
+                  search: { ...search, categoria: undefined, pagina: 1, vista: "todos" },
                   replace: true,
                 })
               }
@@ -307,7 +330,7 @@ function EconomicosPortal() {
                 className={`eco-cat-btn ${search.categoria === cat.slug && !showingMine ? "active" : ""}`}
                 onClick={() =>
                   void navigate({
-                    search: { ...search, categoria: cat.slug, vista: "todos" },
+                    search: { ...search, categoria: cat.slug, pagina: 1, vista: "todos" },
                     replace: true,
                   })
                 }
@@ -353,7 +376,7 @@ function EconomicosPortal() {
         ) : (
           <>
             {/* SECCIÓN DESTACADOS */}
-            {!hasFilters && featuredAds.length > 0 && (
+            {!hasFilters && currentPage === 1 && featuredAds.length > 0 && (
               <section className="eco-featured-section" aria-label="Avisos destacados">
                 <div className="eco-section-head">
                   <span className="eco-featured-label">★ DESTACADOS POR UNIENDO BARRIOS</span>
@@ -386,7 +409,7 @@ function EconomicosPortal() {
                     className="button-secondary"
                     onClick={() =>
                       void navigate({
-                        search: { orden: "recientes", vista: "todos" },
+                        search: { orden: "recientes", pagina: 1, vista: "todos" },
                         replace: true,
                       })
                     }
@@ -414,17 +437,44 @@ function EconomicosPortal() {
                   </div>
                 </div>
               ) : (
-                <div className="eco-ads-grid">
-                  {filteredAds.map((ad) => (
-                    <EconomicAdCard
-                      key={ad.id}
-                      ad={ad}
-                      {...(catById.get(ad.category_id)
-                        ? { category: catById.get(ad.category_id)! }
-                        : {})}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="eco-ads-grid">
+                    {paginatedAds.map((ad) => (
+                      <EconomicAdCard
+                        key={ad.id}
+                        ad={ad}
+                        {...(catById.get(ad.category_id)
+                          ? { category: catById.get(ad.category_id)! }
+                          : {})}
+                      />
+                    ))}
+                  </div>
+                  {filteredAds.length > ADS_PER_PAGE && (
+                    <div className="pagination" aria-label="Paginación de avisos">
+                      {currentPage > 1 && (
+                        <button
+                          type="button"
+                          className="button-secondary"
+                          onClick={() => goToPage(currentPage - 1)}
+                        >
+                          Anterior
+                        </button>
+                      )}
+                      <span>
+                        Página {currentPage} de {totalPages}
+                      </span>
+                      {currentPage < totalPages && (
+                        <button
+                          type="button"
+                          className="button-secondary"
+                          onClick={() => goToPage(currentPage + 1)}
+                        >
+                          Siguiente
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </section>
           </>
