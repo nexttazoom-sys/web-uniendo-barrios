@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 define('UB_DATA_DIR', __DIR__ . '/data');
 define('UB_UPLOADS_DIR', dirname(__DIR__) . '/uploads');
-define('UB_ADMIN_USER_HASH', 'e5901d6390b21662b1008568e8f8cf053f851b66c3be65ccaa5e83a622a40687');
-define('UB_ADMIN_PASS_HASH', '786f89f834bf5b7d26dd8443d3247775b3cf94a395d87e52e45f50e00462e13c');
+define('UB_ADMIN_USER_HASH', '869d1c9e85778dd6a2a73383e5cbaa894cb1ce211467c2c1e4b4116691ac435e');
+define('UB_ADMIN_PASS_HASH', 'a32fa0701b20480bcdadabc6c555f6dc6be6dba75d35520ff101a63268f3e049');
 
 function ub_json($data, int $status = 200): void {
     http_response_code($status);
