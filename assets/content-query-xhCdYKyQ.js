@@ -1,1 +1,0 @@
-import{n as e}from"./vendor-tanstack-DtaUS4QV.js";import{i as t}from"./cms-CXSX1B-O.js";var n=e({queryKey:[`public-content`],queryFn:()=>t(),staleTime:6e4});export{n as t};
